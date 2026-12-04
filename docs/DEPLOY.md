@@ -118,10 +118,10 @@ Resultado em `<catalog>.ai_gateway_piloto.tb_matriz_evidencias` e na página **E
 
 ```bash
 python3 -m venv ~/.venvs/md2pdf && ~/.venvs/md2pdf/bin/pip install weasyprint markdown pygments
-python3 -I tools/build_matriz.py <catalog>.ai_gateway_piloto <warehouse_id> <profile>
+python3 -I tools/build_matriz.py <catalog>.ai_gateway_piloto <warehouse_id> <profile> ipiranga
 ```
 
-O script lê `tb_resultados_testes` e grava `docs/Matriz_Requisitos_Piloto_AI_Gateway.md` e `.pdf`
+O script lê `tb_resultados_testes` e o `bundle summary` do target (coluna **Links** e roteiro de validação) e grava `docs/Matriz_Requisitos_Piloto_AI_Gateway.md` e `.pdf`
 (requer o conversor `markdown_to_pdf.py`; ajuste `CONVERSOR` e `PY_PDF` no início do script, se necessário).
 
 ## Remoção

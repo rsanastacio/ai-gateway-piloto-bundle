@@ -160,6 +160,75 @@ ACHADOS = [
 ]
 
 
+# Recursos (chaves do bundle summary ou objetos UC) que evidenciam cada atividade.
+LINKS_ATIVIDADE = {
+    "01": ["ms:atendimento", "run:testes"],
+    "02": ["ms:atendimento", "ms:failover", "run:testes"],
+    "03": ["repo"],
+    "04": ["dash"],
+    "05": ["tab:vw_interacoes_piloto", "tab:vw_uso_piloto", "run:testes", "dash"],
+    "06": ["exp", "run:testes"],
+    "07": ["exp", "run:testes"],
+    "08": ["tab:vw_custo_piloto", "dash"],
+    "09": ["ms:atendimento", "tab:vw_uso_piloto"],
+    "10": ["job:teste_budget", "run:teste_budget"],
+    "11": ["alert:consumo_tokens", "alert:custo_diario", "alert:taxa_erro", "alert:latencia_p95", "alert:indisponibilidade", "alert:rate_limit"],
+    "12": ["alert:teste_disparo"],
+    "13": ["ms:atendimento", "run:testes"],
+    "14": ["schema", "ms:atendimento", "run:setup"],
+    "15": ["ms:atendimento", "ms:nao_homologado", "run:testes"],
+    "16": ["ms:nao_homologado", "run:testes"],
+    "17": ["schema", "tab:piloto_atendimento_payload", "run:testes"],
+    "18": ["ms:backoffice", "run:testes"],
+    "19": ["ms:failover", "ms:roteamento", "mps:prov_indisponivel", "run:testes"],
+    "20": ["run:testes", "dash"],
+    "21": ["repo", "run:testes"],
+    "22": ["tab:vw_custo_piloto", "dash"],
+    "23": ["tab:tb_matriz_evidencias", "run:evidencias", "dash"],
+    "24": ["repo"],
+}
+REPO = "https://github.com/rsanastacio/ai-gateway-piloto-bundle"
+
+
+def links_ambiente(profile, target, fq):
+    """Monta {chave: (rótulo, url)} a partir do bundle summary do target e da última run de cada job."""
+    out = subprocess.run(["databricks", "bundle", "summary", "-t", target, "--profile", profile, "-o", "json"],
+                         capture_output=True, text=True, check=True, cwd=RAIZ)
+    res = json.loads(out.stdout).get("resources", {})
+    from urllib.parse import urlparse
+    qualquer = next(v["url"] for itens in res.values() for v in itens.values() if v.get("url"))
+    host = "{0.scheme}://{0.netloc}".format(urlparse(qualquer))
+    ws = ""
+    links = {"repo": ("repositório", REPO)}
+    for tipo, pref in [("model_services", "ms"), ("model_provider_services", "mps"), ("alerts", "alert"), ("jobs", "job")]:
+        for k, v in res.get(tipo, {}).items():
+            url = v.get("url", "")
+            ws = ws or (url.split("?w=")[-1] if "?w=" in url else "")
+            rot = v.get("model_service_id") or v.get("model_provider_service_id") or ("job " + k if pref == "job" else "alerta " + k)
+            links[f"{pref}:{k}"] = (rot, url)
+    for k, v in res.get("dashboards", {}).items():
+        links["dash"] = ("dashboard", v["url"])
+    for k, v in res.get("experiments", {}).items():
+        links["exp"] = ("experimento MLflow", v["url"])
+    for k, v in res.get("schemas", {}).items():
+        links["schema"] = ("schema do piloto", v["url"])
+    cat, sch = fq.split(".")
+    for t in ["vw_interacoes_piloto", "vw_uso_piloto", "vw_custo_piloto", "tb_matriz_evidencias", "piloto_atendimento_payload"]:
+        links[f"tab:{t}"] = (t, f"{host}/explore/data/{cat}/{sch}/{t}?w={ws}")
+    for k, v in res.get("jobs", {}).items():
+        job_id = v.get("id")
+        r = subprocess.run(["databricks", "jobs", "list-runs", "--job-id", str(job_id), "--limit", "1", "--completed-only",
+                            "--profile", profile, "-o", "json"], capture_output=True, text=True)
+        runs = json.loads(r.stdout or "[]")
+        if runs:
+            links[f"run:{k}"] = (f"última run {k}", f"{host}/jobs/{job_id}/runs/{runs[0]['run_id']}?w={ws}")
+    return links
+
+
+def celula_links(chaves, links):
+    return "<br>".join(f"[{esc(links[c][0])}]({links[c][1]})" for c in chaves if c in links) or "—"
+
+
 def consultar(fq, wh, profile, sql):
     out = subprocess.run(["databricks", "experimental", "aitools", "tools", "query", "--output", "json", sql, "--profile", profile],
                          capture_output=True, text=True, env={**os.environ, "DATABRICKS_WAREHOUSE_ID": wh}, check=True)
@@ -190,7 +259,8 @@ def resumo(linhas, atividade=None):
     return " · ".join(f"{v} {rot[k]}" for k, v in sorted(cont.items(), key=lambda kv: ["PASSOU", "NAO_VALIDADO", "FALHOU"].index(kv[0])))
 
 
-def main(fq, wh, profile):
+def main(fq, wh, profile, target="dev"):
+    links = links_ambiente(profile, target, fq)
     linhas = consultar(fq, wh, profile, f"""
       SELECT atividade, teste, max_by(resultado, executado_em) AS resultado, max(executado_em) AS ultima,
              max_by(evidencia, executado_em) AS evidencia
@@ -220,18 +290,40 @@ def main(fq, wh, profile):
         md.append("| " + " | ".join(c) + " |")
     md.append("")
 
+    L = lambda c: f"[{esc(links[c][0])}]({links[c][1]})" if c in links else f"`{c}`"
+    md.append("## Roteiro de validação\n")
+    md.append("Siga na ordem. Cada passo diz onde clicar e o que conferir.\n")
+    passos = [
+        f"Abra o {L('repo')} e confira `databricks.yml` (variáveis e targets) e `resources/` (model services, jobs, dashboard e alertas).",
+        f"Abra o {L('schema')} e confira as 5 model services, as inference tables `*_payload`, as views `vw_*` e as funções `fn_guardrail_*`.",
+        f"Abra {L('ms:atendimento')}: em **Details**, destino `principal` ({esc('modelo homologado')}) e fallback; em **Permissions**, `EXECUTE` só para consumidores, governança e o SP; em **Tags**, `aplicacao`, `area_negocio`, `centro_custo`, `ambiente` e `budget_piloto`.",
+        f"Abra {L('ms:backoffice')} e confira os rate limits (usuário padrão e 3/min para o SP); {L('ms:failover')} e {L('mps:prov_indisponivel')} (primário que devolve 503); {L('ms:nao_homologado')} sem grant para aplicações.",
+        f"Abra a {L('run:setup')}: confira a saída de cada célula (tags aplicadas, `USE CATALOG`, 6 casos de guardrail customizado e views criadas). No terminal: `python3 -I tools/dump_run_cells.py <run_id> <profile>`.",
+        f"Abra a {L('run:testes')}: todas as tasks verdes; em cada task, as linhas `[PASSOU]`, `[NAO_VALIDADO]` e `[FALHOU]` mostram a verificação e a evidência.",
+        f"Abra a {L('run:teste_budget')}: na última célula, `HTTP 403 ... Budget ... has reached its limit` para o SP e `HTTP 200` para o usuário do job.",
+        f"Abra a {L('tab:tb_matriz_evidencias')} (aba **Sample Data**): último resultado de cada verificação. A {L('run:evidencias')} reconfere o que dependia de entrega atrasada.",
+        f"Abra o {L('dash')}: **Visão geral** (requisições, tokens, custo), **Operação e alertas** (p95, disponibilidade, 429, fallback), **FinOps** (custo por aplicação, centro de custo e usuário) e **Evidências do piloto**.",
+        f"Abra a {L('tab:vw_interacoes_piloto')}: por interação, usuário, prompt, resposta, modelo, tokens, latência, ferramenta acionada e guardrail.",
+        f"Abra o {L('exp')}: aba **Traces** (RAG com span `RETRIEVER`, agente com span `TOOL`) e a run de avaliação (correctness, groundedness, relevância, segurança, guideline).",
+        f"Abra os alertas ({L('alert:teste_disparo')}, {L('alert:taxa_erro')}, {L('alert:latencia_p95')}): estado `OK`/`TRIGGERED` e última avaliação. O *Teste de disparo* envia e-mail quando há uso no dia.",
+        "Budget na conta: **Account console** → **Usage** → **Budgets** → `piloto-ai-gateway-<workspace_id>`: escopo (workspace + tag `budget_piloto`), limite por usuário e ação **Block usage**.",
+    ]
+    for n, p_ in enumerate(passos, 1):
+        md.append(f"{n}. {p_}")
+    md.append("")
+
     pilares = []
     for a in ATIVIDADES:
         if a[1] not in pilares:
             pilares.append(a[1])
     for pilar in pilares:
         md.append(f"## {pilar}\n")
-        md.append("| ID | Atividade | Feature | Como foi implementado | Como validar | Classificação | Resultado (validação) |")
-        md.append("|---|---|---|---|---|---|---|")
+        md.append("| ID | Atividade | Feature | Como foi implementado | Como validar | Links | Classificação | Resultado (validação) |")
+        md.append("|---|---|---|---|---|---|---|---|")
         for i, p, ativ, feat, impl, valid, cls in ATIVIDADES:
             if p != pilar:
                 continue
-            md.append(f"| {i} | {esc(ativ)} | {esc(feat)} | {esc(impl)} | {esc(valid)} | {esc(cls)} | {esc(resumo(por_ativ.get(i, []), i))} |")
+            md.append(f"| {i} | {esc(ativ)} | {esc(feat)} | {esc(impl)} | {esc(valid)} | {celula_links(LINKS_ATIVIDADE.get(i, []), links)} | {esc(cls)} | {esc(resumo(por_ativ.get(i, []), i))} |")
         md.append("")
 
     md.append("## Diferenciais (seção 3 do plano)\n")
@@ -299,4 +391,4 @@ def acao(l):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])
