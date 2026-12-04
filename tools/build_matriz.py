@@ -371,6 +371,7 @@ def main(fq, wh, profile, target="dev"):
     print("md:", MD)
     env = {**os.environ, "DYLD_FALLBACK_LIBRARY_PATH": "/opt/homebrew/lib"}
     subprocess.run([str(PY_PDF), str(CONVERSOR), "--input", str(MD), "--output", str(PDF), "--css", str(CSS)], check=True, env=env)
+    subprocess.run([str(PY_PDF), "-I", str(RAIZ / "tools" / "md_to_html.py"), str(MD), str(MD.with_suffix(".html"))], check=True)
 
 
 def acao(l):
