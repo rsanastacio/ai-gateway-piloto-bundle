@@ -1,0 +1,48 @@
+# Piloto Databricks AI Gateway — bundle
+
+Bundle (Declarative Automation Bundle) que implementa e testa as atividades do *Plano de Avaliação Técnica —
+Piloto Databricks AI Gateway*: centralização, observabilidade, FinOps, alertas, governança e escalabilidade.
+
+| Documento | Conteúdo |
+|---|---|
+| [docs/Matriz_Requisitos_Piloto_AI_Gateway.pdf](docs/Matriz_Requisitos_Piloto_AI_Gateway.pdf) | Requisito → feature → implementação → como validar → resultado, achados e arquitetura de referência |
+| [docs/PRE_REQUISITOS.md](docs/PRE_REQUISITOS.md) | Ferramentas, workspace, previews, identidades e opcionais, com o comando para conferir cada item |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Passo a passo: configurar, implantar, setup, guardrails, testes, budget, evidências e remoção |
+
+## O que a bundle cria
+
+| Recurso | Arquivo | Para quê |
+|---|---|---|
+| Schema `ai_gateway_piloto` | `resources/gateway.yml` | Model services, inference tables, views e funções do piloto |
+| 5 model services | `resources/gateway.yml` | `piloto_atendimento` e `piloto_backoffice` (homologadas), `piloto_failover`, `piloto_roteamento`, `piloto_nao_homologado` |
+| Provider simulado (HTTP 503) | `resources/gateway.yml` | Força o fallback sem depender de falha real |
+| Jobs `setup`, `testes`, `teste_budget`, `evidencias` | `resources/jobs.yml` | Configuração complementar e testes das atividades |
+| Experimento MLflow | `resources/jobs.yml` | Traces de RAG/agentes e avaliações de qualidade |
+| Dashboard e 7 alertas SQL | `resources/observabilidade.yml` | Observabilidade, FinOps, alertas e evidências |
+
+O modelo homologado padrão é `system.ai.databricks-claude-sonnet-4-6` (disponível no Azure Databricks), com fallback
+para `system.ai.gpt-oss-120b`. Os dois são parametrizáveis.
+
+## Início rápido
+
+```bash
+scripts/00_prereqs.sh <profile> ai-gateway-piloto            # SP da aplicação + secret scope
+databricks bundle deploy -t ipiranga --profile <profile> --var sp_app_application_id=<app_id>
+databricks bundle run setup  -t ipiranga --profile <profile>
+databricks bundle run testes -t ipiranga --profile <profile>
+```
+
+Detalhes, guardrails (anexo na UI), budget e evidências: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Estrutura
+
+| Pasta | Conteúdo |
+|---|---|
+| `resources/` | Recursos da bundle (gateway, jobs, dashboard e alertas) |
+| `notebooks/` | Notebooks `.ipynb` dos jobs (gerados; não edite à mão) |
+| `tools/nb_src/` | Fonte dos notebooks (formato percent). Gere com `python3 -I tools/build_notebooks.py` |
+| `src/piloto_gw/` | Cliente do gateway, chamadas REST e registro de evidências |
+| `dashboards/` | Dashboard AI/BI (gerado por `tools/build_dashboard.py`, que também testa as queries) |
+| `scripts/` | Pré-requisitos (SP, secret scope) e budget de conta |
+| `tools/` | Geradores, validação célula a célula (`dump_run_cells.py`) e matriz em PDF (`build_matriz.py`) |
+| `docs/` | Matriz em PDF, pré-requisitos e deploy |

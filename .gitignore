@@ -1,0 +1,10 @@
+# Estado e overrides locais da bundle (contêm IDs do ambiente de quem implanta)
+.databricks/
+# Ambiente Python local
+.tools/
+__pycache__/
+*.pyc
+# Material de entrada do cliente e notas de sessão
+input/
+SESSION.md
+.DS_Store

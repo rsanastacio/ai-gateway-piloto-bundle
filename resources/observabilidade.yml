@@ -1,0 +1,112 @@
+# Dashboard e alertas do piloto (atividades 04/05/08/11/12/20). Fonte: views criadas pelo job de setup.
+# A janela dos alertas é de 1 h porque system.ai_gateway.usage é entregue com minutos de atraso.
+resources:
+  dashboards:
+    dashboard_piloto:
+      display_name: "[piloto-ai-gateway] Observabilidade e governança"
+      file_path: ../dashboards/piloto_ai_gateway.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${resources.schemas.piloto.catalog_name}
+      dataset_schema: ${resources.schemas.piloto.name}
+      embed_credentials: false
+
+  alerts:
+    consumo_tokens:
+      display_name: "[piloto-ai-gateway] Consumo: tokens na última hora"
+      warehouse_id: ${var.warehouse_id}
+      query_text: >-
+        SELECT coalesce(sum(total_tokens), 0) AS tokens
+        FROM ${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}.vw_uso_piloto
+        WHERE event_time >= current_timestamp() - INTERVAL 1 HOUR
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source: {name: tokens, display: tokens}
+        threshold: {value: {double_value: "${var.alerta_tokens_hora}"}}
+        notification: {notify_on_ok: false, subscriptions: "${var.alert_subscriptions}"}
+      schedule: {pause_status: UNPAUSED, quartz_cron_schedule: "0 */15 * * * ?", timezone_id: America/Sao_Paulo}
+
+    custo_diario:
+      display_name: "[piloto-ai-gateway] Custo: faturado hoje (US$)"
+      warehouse_id: ${var.warehouse_id}
+      query_text: >-
+        SELECT coalesce(sum(custo_usd_rateado), 0) AS custo_usd
+        FROM ${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}.vw_custo_piloto
+        WHERE hora >= date_trunc('DAY', current_timestamp())
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source: {name: custo_usd, display: custo_usd}
+        threshold: {value: {double_value: "${var.alerta_custo_diario_usd}"}}
+        notification: {notify_on_ok: false, subscriptions: "${var.alert_subscriptions}"}
+      schedule: {pause_status: UNPAUSED, quartz_cron_schedule: "0 0 * * * ?", timezone_id: America/Sao_Paulo}
+
+    taxa_erro:
+      display_name: "[piloto-ai-gateway] Erros: % de falhas na última hora"
+      warehouse_id: ${var.warehouse_id}
+      query_text: >-
+        SELECT CASE WHEN count(*) < 10 THEN 0
+               ELSE 100.0 * sum(CASE WHEN status_code >= 400 AND status_code <> 429 THEN 1 ELSE 0 END) / count(*) END AS erro_pct
+        FROM ${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}.vw_uso_piloto
+        WHERE event_time >= current_timestamp() - INTERVAL 1 HOUR
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source: {name: erro_pct, display: erro_pct}
+        threshold: {value: {double_value: "${var.alerta_taxa_erro_pct}"}}
+        notification: {notify_on_ok: true, subscriptions: "${var.alert_subscriptions}"}
+      schedule: {pause_status: UNPAUSED, quartz_cron_schedule: "0 */15 * * * ?", timezone_id: America/Sao_Paulo}
+
+    latencia_p95:
+      display_name: "[piloto-ai-gateway] Latência: p95 na última hora (ms)"
+      warehouse_id: ${var.warehouse_id}
+      query_text: >-
+        SELECT coalesce(percentile(latency_ms, 0.95), 0) AS p95_ms
+        FROM ${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}.vw_uso_piloto
+        WHERE event_time >= current_timestamp() - INTERVAL 1 HOUR AND status_code = 200
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source: {name: p95_ms, display: p95_ms}
+        threshold: {value: {double_value: "${var.alerta_latencia_p95_ms}"}}
+        notification: {notify_on_ok: true, subscriptions: "${var.alert_subscriptions}"}
+      schedule: {pause_status: UNPAUSED, quartz_cron_schedule: "0 */15 * * * ?", timezone_id: America/Sao_Paulo}
+
+    indisponibilidade:
+      display_name: "[piloto-ai-gateway] Indisponibilidade: respostas 5xx sem fallback"
+      warehouse_id: ${var.warehouse_id}
+      query_text: >-
+        SELECT count(*) AS falhas_5xx
+        FROM ${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}.vw_uso_piloto
+        WHERE event_time >= current_timestamp() - INTERVAL 1 HOUR AND status_code >= 500
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source: {name: falhas_5xx, display: falhas_5xx}
+        threshold: {value: {double_value: 0}}
+        notification: {notify_on_ok: true, subscriptions: "${var.alert_subscriptions}"}
+      schedule: {pause_status: UNPAUSED, quartz_cron_schedule: "0 */15 * * * ?", timezone_id: America/Sao_Paulo}
+
+    rate_limit:
+      display_name: "[piloto-ai-gateway] Rate limit: respostas 429 na última hora"
+      warehouse_id: ${var.warehouse_id}
+      query_text: >-
+        SELECT count(*) AS bloqueios_429
+        FROM ${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}.vw_uso_piloto
+        WHERE event_time >= current_timestamp() - INTERVAL 1 HOUR AND status_code = 429
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source: {name: bloqueios_429, display: bloqueios_429}
+        threshold: {value: {double_value: "${var.alerta_429_hora}"}}
+        notification: {notify_on_ok: false, subscriptions: "${var.alert_subscriptions}"}
+      schedule: {pause_status: UNPAUSED, quartz_cron_schedule: "0 */15 * * * ?", timezone_id: America/Sao_Paulo}
+
+    # Dispara sempre que houve uso no dia: valida o caminho de notificação (e-mail/Teams/webhook).
+    teste_disparo:
+      display_name: "[piloto-ai-gateway] Teste de disparo da notificação"
+      warehouse_id: ${var.warehouse_id}
+      query_text: >-
+        SELECT count(*) AS requisicoes_hoje
+        FROM ${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}.vw_uso_piloto
+        WHERE event_time >= date_trunc('DAY', current_timestamp())
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source: {name: requisicoes_hoje, display: requisicoes_hoje}
+        threshold: {value: {double_value: 0}}
+        notification: {notify_on_ok: false, subscriptions: "${var.alert_subscriptions}"}
+      schedule: {pause_status: UNPAUSED, quartz_cron_schedule: "0 0 */2 * * ?", timezone_id: America/Sao_Paulo}

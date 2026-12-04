@@ -1,0 +1,108 @@
+# Jobs do piloto. Todos serverless; os parâmetros do job chegam aos notebooks como widgets.
+x-parametros: &parametros
+  - {name: catalog, default: "${resources.schemas.piloto.catalog_name}"}
+  - {name: schema, default: "${resources.schemas.piloto.name}"}
+  - {name: warehouse_id, default: "${var.warehouse_id}"}
+  - {name: ambiente, default: "${bundle.target}"}
+  - {name: secret_scope, default: "${var.secret_scope}"}
+  - {name: sp_app_application_id, default: "${var.sp_app_application_id}"}
+  - {name: modelo_principal, default: "${var.modelo_principal}"}
+  - {name: modelo_fallback, default: "${var.modelo_fallback}"}
+  - {name: modelo_nao_homologado, default: "${var.modelo_nao_homologado}"}
+  - {name: grupo_consumidores, default: "${var.grupo_consumidores}"}
+  - {name: grupo_admins_ia, default: "${var.grupo_admins_ia}"}
+  - {name: budget_tag_key, default: "${var.budget_tag_key}"}
+  - {name: budget_tag_value, default: "${var.budget_tag_value}"}
+  - {name: budget_limite_usd, default: "${var.budget_limite_usd}"}
+  - {name: account_id, default: "${var.account_id}"}
+  - {name: azure_openai_base_url, default: "${var.azure_openai_base_url}"}
+  - {name: azure_openai_deployment, default: "${var.azure_openai_deployment}"}
+  - {name: anthropic_habilitado, default: "${var.anthropic_habilitado}"}
+  - {name: webhook_url, default: "${var.webhook_url}"}
+  - {name: trace_table, default: "${var.trace_table}"}
+  - {name: experimento, default: "${resources.experiments.experimento_piloto.name}"}
+  - {name: mcp_connection, default: "${var.mcp_connection}"}
+
+resources:
+  experiments:
+    # Traces de RAG/agentes e avaliações de qualidade.
+    experimento_piloto:
+      name: ${workspace.root_path}/piloto-ai-gateway-experimento
+
+  jobs:
+    setup:
+      name: "[piloto-ai-gateway] 00 setup"
+      description: Tags, guardrails customizados, providers externos, notificações, budget e views de evidência.
+      parameters: *parametros
+      tasks:
+        - task_key: setup
+          notebook_task:
+            notebook_path: ../notebooks/00_setup.ipynb
+
+    testes:
+      name: "[piloto-ai-gateway] testes"
+      description: Testes das atividades 01-21 do plano de piloto. Cada verificação grava em tb_resultados_testes.
+      parameters: *parametros
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: centralizacao
+          notebook_task: {notebook_path: ../notebooks/01_centralizacao.ipynb}
+        - task_key: rastreabilidade
+          depends_on: [{task_key: centralizacao}]
+          notebook_task: {notebook_path: ../notebooks/02_rastreabilidade.ipynb}
+        - task_key: rag_agente_tracing
+          depends_on: [{task_key: centralizacao}]
+          notebook_task: {notebook_path: ../notebooks/03_rag_agente_tracing.ipynb}
+        - task_key: evaluators
+          depends_on: [{task_key: rag_agente_tracing}]
+          notebook_task: {notebook_path: ../notebooks/04_evaluators.ipynb}
+        - task_key: finops
+          depends_on: [{task_key: centralizacao}]
+          notebook_task: {notebook_path: ../notebooks/05_finops.ipynb}
+        - task_key: guardrails
+          depends_on: [{task_key: centralizacao}]
+          notebook_task: {notebook_path: ../notebooks/07_guardrails.ipynb}
+        # Acesso e rate limit usam o SP em sequência: o limite apertado do backoffice não pode cruzar com outro teste.
+        - task_key: acesso_credenciais
+          depends_on: [{task_key: finops}]
+          notebook_task: {notebook_path: ../notebooks/08_acesso_credenciais.ipynb}
+        - task_key: rate_limit
+          depends_on: [{task_key: acesso_credenciais}]
+          notebook_task: {notebook_path: ../notebooks/09_rate_limit.ipynb}
+        - task_key: roteamento_fallback
+          depends_on: [{task_key: centralizacao}]
+          notebook_task: {notebook_path: ../notebooks/10_roteamento_fallback.ipynb}
+        - task_key: latencia
+          depends_on: [{task_key: rate_limit}]
+          notebook_task: {notebook_path: ../notebooks/11_latencia.ipynb}
+        - task_key: mcp
+          depends_on: [{task_key: rate_limit}]
+          notebook_task: {notebook_path: ../notebooks/12_mcp_governance.ipynb}
+
+    # Separado: bloqueia o SP da aplicação até o fim do mês (ou até subir o limite do budget).
+    teste_budget:
+      name: "[piloto-ai-gateway] teste de budget (bloqueia o SP)"
+      description: Consome com o SP da aplicação até o budget com BLOCK_USAGE bloquear. Rodar só com o budget criado.
+      parameters:
+        - {name: catalog, default: "${resources.schemas.piloto.catalog_name}"}
+        - {name: schema, default: "${resources.schemas.piloto.name}"}
+        - {name: secret_scope, default: "${var.secret_scope}"}
+        - {name: max_chamadas, default: "400"}
+        - {name: espera_max_min, default: "90"}
+        - {name: budget_externo, default: "false"}
+      tasks:
+        - task_key: budget
+          timeout_seconds: 10800
+          notebook_task: {notebook_path: ../notebooks/06_budget.ipynb}
+
+    evidencias:
+      name: "[piloto-ai-gateway] 13 evidências consolidadas"
+      description: Reconfere itens com entrega atrasada (usage, billing, audit) e consolida tb_matriz_evidencias.
+      parameters: *parametros
+      schedule:
+        quartz_cron_expression: "0 0 */6 * * ?"
+        timezone_id: America/Sao_Paulo
+        pause_status: UNPAUSED
+      tasks:
+        - task_key: evidencias
+          notebook_task: {notebook_path: ../notebooks/13_evidencias.ipynb}

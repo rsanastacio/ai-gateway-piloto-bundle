@@ -1,0 +1,135 @@
+bundle:
+  name: ai-gateway-piloto
+  uuid: 5b0f3c1e-8a52-4d7e-9a61-2c4e7d9b1a30
+
+include:
+  - resources/*.yml
+
+sync:
+  exclude:
+    - .tools/**
+    - input/**
+    - tools/**
+    - docs/**
+    - scripts/**
+
+variables:
+  catalog:
+    description: Catálogo do piloto (precisa de CREATE SCHEMA ou de um schema já existente).
+  schema:
+    description: Schema que recebe model services, inference tables e views do piloto.
+    default: ai_gateway_piloto
+  warehouse_id:
+    description: SQL warehouse (serverless recomendado) usado por dashboard, alertas e views.
+  modelo_principal:
+    description: >-
+      Nome do modelo no UC (system.ai.<nome>) homologado para as aplicações. Precisa existir no Azure Databricks.
+      Para conferir: databricks ai-gateway get-model-service model-services/system.ai.claude-sonnet-4-6 (campo pay_per_token_config.model).
+    default: databricks-claude-sonnet-4-6
+  modelo_fallback:
+    description: Modelo system.ai usado como fallback quando o principal devolve 429/5xx.
+    default: gpt-oss-120b
+  modelo_nao_homologado:
+    description: Modelo system.ai exposto por uma model service sem grant para as aplicações (teste de bloqueio).
+    default: llama-4-maverick
+  grupo_consumidores:
+    description: Grupo de desenvolvedores que recebe EXECUTE nas model services homologadas.
+    default: users
+  grupo_admins_ia:
+    description: Grupo dono da governança (MANAGE nas services, leitura das tabelas de log).
+    default: admins
+  sp_app_application_id:
+    description: Application ID do service principal que simula a aplicação consumidora (scripts/00_prereqs.sh).
+  secret_scope:
+    description: Secret scope com as credenciais do SP de teste e dos providers externos.
+    default: ai-gateway-piloto
+  rate_limit_app_rpm:
+    description: Limite por minuto do SP de teste na service de backoffice (teste de rate limit).
+    default: 3
+  rate_limit_usuario_rpm:
+    description: Limite padrão por usuário (requisições/minuto) nas services homologadas.
+    default: 60
+  rate_limit_usuario_tpm:
+    description: Limite padrão por usuário (tokens/minuto) nas services homologadas.
+    default: 200000
+  budget_tag_key:
+    description: Chave de tag que delimita o escopo do budget com bloqueio.
+    default: budget_piloto
+  budget_tag_value:
+    description: Valor da tag de escopo do budget.
+    default: ai-gateway-piloto
+  budget_limite_usd:
+    description: Limite mensal por usuário (US$) do budget com bloqueio.
+    default: 1
+  account_id:
+    description: ID da conta Databricks (budget é recurso de conta). Vazio = setup não cria budget.
+    default: ""
+  azure_openai_base_url:
+    description: Endpoint do Azure OpenAI (ex. https://<recurso>.openai.azure.com). Vazio = provider não é criado.
+    default: ""
+  azure_openai_deployment:
+    description: Nome do deployment no Azure OpenAI.
+    default: ""
+  anthropic_habilitado:
+    description: Use true para criar um provider Anthropic com a chave do secret scope (anthropic_api_key).
+    default: "false"
+  webhook_url:
+    description: URL de webhook (Teams Workflows ou genérico) para notificações. Vazio = só e-mail.
+    default: ""
+  email_alertas:
+    description: E-mail que recebe os alertas.
+    default: ${workspace.current_user.userName}
+  alert_subscriptions:
+    description: Assinaturas dos alertas (user_email e/ou destination_id de Teams/webhook).
+    type: complex
+    default:
+      - user_email: ${var.email_alertas}
+  alerta_custo_diario_usd:
+    description: Custo estimado diário (US$) que dispara o alerta de consumo.
+    default: 5
+  alerta_tokens_hora:
+    description: Tokens por hora (todas as services do piloto) que disparam o alerta de consumo.
+    default: 500000
+  alerta_429_hora:
+    description: Respostas 429 por hora que disparam o alerta de rate limit.
+    default: 20
+  alerta_latencia_p95_ms:
+    description: Latência p95 (ms) que dispara o alerta de performance.
+    default: 15000
+  alerta_taxa_erro_pct:
+    description: Percentual de erro (status >= 400, exceto 429) que dispara o alerta.
+    default: 5
+  mcp_connection:
+    description: UC connection (HTTP) de um servidor MCP para o teste de MCP service próprio. Vazio = usa só o MCP de sistema.
+    default: ""
+  trace_table:
+    description: Tabela da Unified Trace Table (catalog.schema.tabela), se configurada pelo metastore admin. Vazio = pula a consulta.
+    default: ""
+
+targets:
+  # Ambiente de validação. O host vem do --profile; catalog, warehouse_id e sp_app_application_id vêm de --var
+  # ou de .databricks/bundle/dev/variable-overrides.json (local, fora do git).
+  dev:
+    mode: development
+    default: true
+    variables:
+      # UC só aceita grupos de conta.
+      grupo_admins_ia: ${workspace.current_user.userName}
+      # "account users" inclui o SP da aplicação: o teste de revogação usa piloto_nao_homologado (sem grant de grupo).
+      grupo_consumidores: account users
+      budget_limite_usd: 3
+
+  # Ambiente da Ipiranga (Azure). Troque os valores <...> antes do deploy.
+  ipiranga:
+    mode: production
+    workspace:
+      host: https://adb-<workspace-id>.<n>.azuredatabricks.net
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: <catalogo-do-piloto>
+      warehouse_id: <id-do-sql-warehouse>
+      grupo_consumidores: <grupo-de-conta-dos-desenvolvedores>
+      grupo_admins_ia: <grupo-de-conta-do-escritorio-de-ia>
+    permissions:
+      - group_name: <grupo-de-conta-do-escritorio-de-ia>
+        level: CAN_MANAGE

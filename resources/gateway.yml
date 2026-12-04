@@ -1,0 +1,175 @@
+# Camada de governança do piloto: schema, provider simulado e model services do Unity AI Gateway.
+# docs: https://docs.databricks.com/aws/en/ai-gateway/
+resources:
+  schemas:
+    piloto:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: Piloto Databricks AI Gateway (Escritório de IA). Model services, inference tables e views de evidência.
+      grants:
+        - principal: ${var.grupo_admins_ia}
+          privileges: [USE_SCHEMA, SELECT, EXECUTE, MANAGE]
+        - principal: ${var.grupo_consumidores}
+          privileges: [USE_SCHEMA]
+        - principal: ${var.sp_app_application_id}
+          privileges: [USE_SCHEMA]
+
+  model_provider_services:
+    # Provider OpenAI-compatível que sempre devolve 503: força o fallback sem depender de falha real.
+    # A query string (?x=) absorve o path que o gateway anexa (/chat/completions).
+    prov_indisponivel:
+      parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+      model_provider_service_id: piloto_prov_indisponivel
+      comment: Simula provider fora do ar (HTTP 503) para o teste de fallback. Chave fictícia.
+      config:
+        provider_type: EXTERNAL_MODEL_PROVIDER_TYPE_CUSTOM
+        targets:
+          - model: modelo-indisponivel
+            native_api_types: [openai/v1/chat/completions]
+        custom:
+          direct:
+            base_url: https://httpbin.org/status/503?x=
+            api_key:
+              plaintext: chave-ficticia-nao-usada
+
+  model_services:
+    # App A: atendimento ao cliente. Modelo homologado + fallback, guardrails (setup) e logs de payload.
+    atendimento:
+      parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+      model_service_id: piloto_atendimento
+      comment: "App de atendimento (área Comercial). Primário ${var.modelo_principal}, fallback ${var.modelo_fallback}."
+      config:
+        routing:
+          destinations:
+            - name: principal
+              destination_type: DESTINATION_TYPE_PAY_PER_TOKEN_FOUNDATION_MODEL
+              pay_per_token_config:
+                model: models/system.ai.${var.modelo_principal}
+              traffic_percentage: 100
+          fallback:
+            destinations:
+              - name: fallback
+                destination_type: DESTINATION_TYPE_PAY_PER_TOKEN_FOUNDATION_MODEL
+                pay_per_token_config:
+                  model: models/system.ai.${var.modelo_fallback}
+        rate_limits:
+          - key: RATE_LIMIT_KEY_SERVICE
+            renewal_period: RATE_LIMIT_RENEWAL_PERIOD_MINUTE
+            requests: 600
+          - key: RATE_LIMIT_KEY_USER_DEFAULT
+            renewal_period: RATE_LIMIT_RENEWAL_PERIOD_MINUTE
+            requests: ${var.rate_limit_usuario_rpm}
+            tokens: ${var.rate_limit_usuario_tpm}
+        inference_table:
+          parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+          table_name_prefix: piloto_atendimento
+      grants:
+        - principal: ${var.grupo_admins_ia}
+          privileges: [EXECUTE, MANAGE]
+        - principal: ${var.grupo_consumidores}
+          privileges: [EXECUTE]
+        - principal: ${var.sp_app_application_id}
+          privileges: [EXECUTE]
+
+    # App B: backoffice financeiro. Mesmo modelo, outra área/centro de custo e limite apertado para o SP de teste.
+    backoffice:
+      parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+      model_service_id: piloto_backoffice
+      comment: "App de backoffice (área Financeiro). Limite de ${var.rate_limit_app_rpm} req/min para o SP da aplicação."
+      config:
+        routing:
+          destinations:
+            - name: principal
+              destination_type: DESTINATION_TYPE_PAY_PER_TOKEN_FOUNDATION_MODEL
+              pay_per_token_config:
+                model: models/system.ai.${var.modelo_principal}
+              traffic_percentage: 100
+        rate_limits:
+          - key: RATE_LIMIT_KEY_USER_DEFAULT
+            renewal_period: RATE_LIMIT_RENEWAL_PERIOD_MINUTE
+            requests: ${var.rate_limit_usuario_rpm}
+            tokens: ${var.rate_limit_usuario_tpm}
+          - key: RATE_LIMIT_KEY_SERVICE_PRINCIPAL
+            principal: ${var.sp_app_application_id}
+            renewal_period: RATE_LIMIT_RENEWAL_PERIOD_MINUTE
+            requests: ${var.rate_limit_app_rpm}
+        inference_table:
+          parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+          table_name_prefix: piloto_backoffice
+      grants:
+        - principal: ${var.grupo_admins_ia}
+          privileges: [EXECUTE, MANAGE]
+        - principal: ${var.grupo_consumidores}
+          privileges: [EXECUTE]
+        - principal: ${var.sp_app_application_id}
+          privileges: [EXECUTE]
+
+    # Fallback: primário simulado fora do ar -> modelo homologado.
+    failover:
+      parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+      model_service_id: piloto_failover
+      comment: Teste de fallback. O primário (provider simulado) devolve 503 e o gateway usa o fallback.
+      config:
+        routing:
+          destinations:
+            - name: primario_indisponivel
+              destination_type: DESTINATION_TYPE_EXTERNAL_FOUNDATION_MODEL
+              external_model_config:
+                model_provider_service: model-provider-services/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}.${resources.model_provider_services.prov_indisponivel.model_provider_service_id}
+                target:
+                  model: modelo-indisponivel
+                  native_api_types: [openai/v1/chat/completions]
+              traffic_percentage: 100
+          fallback:
+            destinations:
+              - name: fallback_homologado
+                destination_type: DESTINATION_TYPE_PAY_PER_TOKEN_FOUNDATION_MODEL
+                pay_per_token_config:
+                  model: models/system.ai.${var.modelo_principal}
+        inference_table:
+          parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+          table_name_prefix: piloto_failover
+      grants:
+        - principal: ${var.grupo_admins_ia}
+          privileges: [EXECUTE, MANAGE]
+        - principal: ${var.grupo_consumidores}
+          privileges: [EXECUTE]
+
+    # Roteamento: o teste troca o destino via API e a aplicação continua chamando o mesmo nome.
+    roteamento:
+      parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+      model_service_id: piloto_roteamento
+      comment: Teste de roteamento. O destino muda sem alterar a aplicação consumidora.
+      config:
+        routing:
+          destinations:
+            - name: destino_a
+              destination_type: DESTINATION_TYPE_PAY_PER_TOKEN_FOUNDATION_MODEL
+              pay_per_token_config:
+                model: models/system.ai.${var.modelo_principal}
+              traffic_percentage: 100
+        inference_table:
+          parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+          table_name_prefix: piloto_roteamento
+      grants:
+        - principal: ${var.grupo_admins_ia}
+          privileges: [EXECUTE, MANAGE]
+        - principal: ${var.grupo_consumidores}
+          privileges: [EXECUTE]
+
+    # Modelo não homologado: existe, mas só o grupo de governança tem EXECUTE.
+    nao_homologado:
+      parent: schemas/${resources.schemas.piloto.catalog_name}.${resources.schemas.piloto.name}
+      model_service_id: piloto_nao_homologado
+      comment: Modelo não homologado. Sem grant para desenvolvedores e aplicações (teste de controle de acesso).
+      config:
+        routing:
+          destinations:
+            - name: principal
+              destination_type: DESTINATION_TYPE_PAY_PER_TOKEN_FOUNDATION_MODEL
+              pay_per_token_config:
+                model: models/system.ai.${var.modelo_nao_homologado}
+              traffic_percentage: 100
+      grants:
+        - principal: ${var.grupo_admins_ia}
+          privileges: [EXECUTE, MANAGE]

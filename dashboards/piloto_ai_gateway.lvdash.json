@@ -1,0 +1,1692 @@
+{
+ "datasets": [
+  {
+   "name": "ds_uso",
+   "displayName": "Uso por requisição",
+   "queryLines": [
+    "SELECT event_time, date_trunc('HOUR', event_time) AS hora, requester AS usuario,\n",
+    "       element_at(split(service_name, '\\\\.'), -1) AS service, destination_name, destination_model,\n",
+    "       status_code, latency_ms, coalesce(input_tokens, 0) AS tokens_entrada, coalesce(output_tokens, 0) AS tokens_saida,\n",
+    "       coalesce(total_tokens, 0) AS tokens, coalesce(aplicacao, '(sem tag)') AS aplicacao,\n",
+    "       coalesce(area_negocio, '(sem tag)') AS area_negocio, coalesce(centro_custo, '(sem tag)') AS centro_custo,\n",
+    "       CASE WHEN usou_fallback THEN 1 ELSE 0 END AS fallback,\n",
+    "       CASE WHEN status_code = 200 THEN 'sucesso' WHEN status_code = 429 THEN 'rate limit (429)'\n",
+    "            WHEN status_code >= 500 THEN 'erro do servidor (5xx)' ELSE 'erro do cliente (4xx)' END AS status_grupo,\n",
+    "       CASE WHEN status_code >= 400 AND status_code <> 429 THEN 1 ELSE 0 END AS erro,\n",
+    "       CASE WHEN status_code = 429 THEN 1 ELSE 0 END AS rate_limit,\n",
+    "       1 AS requisicoes\n",
+    "FROM vw_uso_piloto\n",
+    "WHERE event_time >= date_sub(current_date(), 30)\n"
+   ]
+  },
+  {
+   "name": "ds_latencia",
+   "displayName": "Latência por hora e service",
+   "queryLines": [
+    "SELECT date_trunc('HOUR', event_time) AS hora, element_at(split(service_name, '\\\\.'), -1) AS service,\n",
+    "       count(*) AS requisicoes, percentile(latency_ms, 0.5) AS p50_ms, percentile(latency_ms, 0.95) AS p95_ms,\n",
+    "       avg(CASE WHEN status_code = 200 THEN 1.0 ELSE 0.0 END) AS disponibilidade\n",
+    "FROM vw_uso_piloto\n",
+    "WHERE event_time >= date_sub(current_date(), 30)\n",
+    "GROUP BY 1, 2\n",
+    "ORDER BY 1\n"
+   ]
+  },
+  {
+   "name": "ds_custo",
+   "displayName": "Custo faturado rateado",
+   "queryLines": [
+    "SELECT hora, requester AS usuario, element_at(split(service_name, '\\\\.'), -1) AS service,\n",
+    "       coalesce(aplicacao, '(sem tag)') AS aplicacao, coalesce(area_negocio, '(sem tag)') AS area_negocio,\n",
+    "       coalesce(centro_custo, '(sem tag)') AS centro_custo, destination_model, tokens, requisicoes,\n",
+    "       coalesce(custo_usd_rateado, 0) AS custo_usd\n",
+    "FROM vw_custo_piloto\n",
+    "WHERE hora >= date_sub(current_date(), 30)\n"
+   ]
+  },
+  {
+   "name": "ds_testes",
+   "displayName": "Matriz de evidências",
+   "queryLines": [
+    "SELECT atividade, teste, max_by(resultado, executado_em) AS resultado, max(executado_em) AS ultima_execucao,\n",
+    "       max_by(evidencia, executado_em) AS evidencia, 1 AS verificacoes\n",
+    "FROM tb_resultados_testes\n",
+    "GROUP BY atividade, teste\n",
+    "ORDER BY atividade, teste\n"
+   ]
+  },
+  {
+   "name": "ds_interacoes",
+   "displayName": "Interações recentes",
+   "queryLines": [
+    "SELECT event_time, usuario, service, destination_model, status_code, latency_ms, total_tokens,\n",
+    "       left(primeira_mensagem, 200) AS prompt, left(resposta, 300) AS resposta, ferramentas_acionadas, guardrail\n",
+    "FROM vw_interacoes_piloto\n",
+    "WHERE event_time >= date_sub(current_date(), 7)\n",
+    "ORDER BY event_time DESC\n",
+    "LIMIT 500\n"
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "name": "visao_geral",
+   "displayName": "Visão geral",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layoutVersion": "GRID_V1",
+   "layout": [
+    {
+     "widget": {
+      "name": "txt-1",
+      "multilineTextboxSpec": {
+       "lines": [
+        "## Piloto Databricks AI Gateway\n",
+        "\n",
+        "Uso das model services do piloto (últimos 30 dias). Fonte: `system.ai_gateway.usage`."
+       ]
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "kpi-2",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "sum(requisicoes)",
+           "expression": "SUM(`requisicoes`)"
+          },
+          {
+           "name": "daily(event_time)",
+           "expression": "DATE_TRUNC(\"DAY\", `event_time`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "sum(requisicoes)",
+         "displayName": "Requisições",
+         "format": {
+          "type": "number",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "period": {
+         "fieldName": "daily(event_time)"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Requisições"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 2,
+      "width": 3,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "kpi-3",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "sum(tokens)",
+           "expression": "SUM(`tokens`)"
+          },
+          {
+           "name": "daily(event_time)",
+           "expression": "DATE_TRUNC(\"DAY\", `event_time`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "sum(tokens)",
+         "displayName": "Tokens",
+         "format": {
+          "type": "number",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "period": {
+         "fieldName": "daily(event_time)"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Tokens"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 2,
+      "width": 3,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "kpi-4",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "countdistinct(usuario)",
+           "expression": "COUNT(DISTINCT `usuario`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "countdistinct(usuario)",
+         "displayName": "Usuários e aplicações"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Usuários e aplicações"
+       }
+      }
+     },
+     "position": {
+      "x": 6,
+      "y": 2,
+      "width": 3,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "kpi-5",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_custo",
+         "fields": [
+          {
+           "name": "sum(custo_usd)",
+           "expression": "SUM(`custo_usd`)"
+          },
+          {
+           "name": "daily(hora)",
+           "expression": "DATE_TRUNC(\"DAY\", `hora`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "sum(custo_usd)",
+         "displayName": "Custo faturado (US$)",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "USD",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 4
+          }
+         }
+        },
+        "period": {
+         "fieldName": "daily(hora)"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Custo faturado (US$)"
+       }
+      }
+     },
+     "position": {
+      "x": 9,
+      "y": 2,
+      "width": 3,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "line-6",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "hourly(event_time)",
+           "expression": "DATE_TRUNC(\"HOUR\", `event_time`)"
+          },
+          {
+           "name": "sum(requisicoes)",
+           "expression": "SUM(`requisicoes`)"
+          },
+          {
+           "name": "service",
+           "expression": "`service`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "hourly(event_time)",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "event_time"
+        },
+        "y": {
+         "fieldName": "sum(requisicoes)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Requisições"
+        },
+        "color": {
+         "fieldName": "service",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "service"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Requisições por hora"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 5,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-7",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "aplicacao",
+           "expression": "`aplicacao`"
+          },
+          {
+           "name": "sum(tokens)",
+           "expression": "SUM(`tokens`)"
+          },
+          {
+           "name": "area_negocio",
+           "expression": "`area_negocio`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "aplicacao",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "aplicacao"
+        },
+        "y": {
+         "fieldName": "sum(tokens)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Tokens"
+        },
+        "color": {
+         "fieldName": "area_negocio",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "area_negocio"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Tokens por aplicação"
+       }
+      }
+     },
+     "position": {
+      "x": 6,
+      "y": 5,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-8",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "status_grupo",
+           "expression": "`status_grupo`"
+          },
+          {
+           "name": "sum(requisicoes)",
+           "expression": "SUM(`requisicoes`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "status_grupo",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "status_grupo"
+        },
+        "y": {
+         "fieldName": "sum(requisicoes)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Requisições"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Requisições por status"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 10,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-9",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "destination_model",
+           "expression": "`destination_model`"
+          },
+          {
+           "name": "sum(requisicoes)",
+           "expression": "SUM(`requisicoes`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "sum(requisicoes)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Requisições"
+        },
+        "y": {
+         "fieldName": "destination_model",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "destination_model"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Requisições por modelo de destino"
+       }
+      }
+     },
+     "position": {
+      "x": 6,
+      "y": 10,
+      "width": 6,
+      "height": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "operacao",
+   "displayName": "Operação e alertas",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layoutVersion": "GRID_V1",
+   "layout": [
+    {
+     "widget": {
+      "name": "txt-10",
+      "multilineTextboxSpec": {
+       "lines": [
+        "## Latência, erros, rate limit e fallback\n",
+        "\n",
+        "Mesmas métricas dos alertas SQL da bundle."
+       ]
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "kpi-11",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "sum(erro)",
+           "expression": "SUM(`erro`)"
+          },
+          {
+           "name": "daily(event_time)",
+           "expression": "DATE_TRUNC(\"DAY\", `event_time`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "sum(erro)",
+         "displayName": "Erros (4xx/5xx, exceto 429)",
+         "format": {
+          "type": "number",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "period": {
+         "fieldName": "daily(event_time)"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Erros (4xx/5xx, exceto 429)"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 2,
+      "width": 4,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "kpi-12",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "sum(rate_limit)",
+           "expression": "SUM(`rate_limit`)"
+          },
+          {
+           "name": "daily(event_time)",
+           "expression": "DATE_TRUNC(\"DAY\", `event_time`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "sum(rate_limit)",
+         "displayName": "Bloqueios por rate limit (429)",
+         "format": {
+          "type": "number",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "period": {
+         "fieldName": "daily(event_time)"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Bloqueios por rate limit (429)"
+       }
+      }
+     },
+     "position": {
+      "x": 4,
+      "y": 2,
+      "width": 4,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "kpi-13",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "sum(fallback)",
+           "expression": "SUM(`fallback`)"
+          },
+          {
+           "name": "daily(event_time)",
+           "expression": "DATE_TRUNC(\"DAY\", `event_time`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "sum(fallback)",
+         "displayName": "Requisições atendidas por fallback",
+         "format": {
+          "type": "number",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "period": {
+         "fieldName": "daily(event_time)"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Requisições atendidas por fallback"
+       }
+      }
+     },
+     "position": {
+      "x": 8,
+      "y": 2,
+      "width": 4,
+      "height": 3
+     }
+    },
+    {
+     "widget": {
+      "name": "line-14",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_latencia",
+         "fields": [
+          {
+           "name": "hora",
+           "expression": "`hora`"
+          },
+          {
+           "name": "max(p95_ms)",
+           "expression": "MAX(`p95_ms`)"
+          },
+          {
+           "name": "service",
+           "expression": "`service`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "hora",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "hora"
+        },
+        "y": {
+         "fieldName": "max(p95_ms)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Latência p95 (ms)"
+        },
+        "color": {
+         "fieldName": "service",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "service"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Latência p95 (ms) por hora"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 5,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "line-15",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_latencia",
+         "fields": [
+          {
+           "name": "hora",
+           "expression": "`hora`"
+          },
+          {
+           "name": "min(disponibilidade)",
+           "expression": "MIN(`disponibilidade`)"
+          },
+          {
+           "name": "service",
+           "expression": "`service`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "line",
+       "encodings": {
+        "x": {
+         "fieldName": "hora",
+         "scale": {
+          "type": "temporal"
+         },
+         "displayName": "hora"
+        },
+        "y": {
+         "fieldName": "min(disponibilidade)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Disponibilidade (sucesso/total)",
+         "format": {
+          "type": "number-percent",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 1
+          }
+         }
+        },
+        "color": {
+         "fieldName": "service",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "service"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Disponibilidade (sucesso/total) por hora"
+       }
+      }
+     },
+     "position": {
+      "x": 6,
+      "y": 5,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-16",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "service",
+           "expression": "`service`"
+          },
+          {
+           "name": "sum(requisicoes)",
+           "expression": "SUM(`requisicoes`)"
+          },
+          {
+           "name": "status_grupo",
+           "expression": "`status_grupo`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "service",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "service"
+        },
+        "y": {
+         "fieldName": "sum(requisicoes)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Requisições"
+        },
+        "color": {
+         "fieldName": "status_grupo",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "status_grupo"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Requisições por service e status"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 10,
+      "width": 12,
+      "height": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "finops",
+   "displayName": "FinOps",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layoutVersion": "GRID_V1",
+   "layout": [
+    {
+     "widget": {
+      "name": "txt-17",
+      "multilineTextboxSpec": {
+       "lines": [
+        "## Custo por aplicação, área, centro de custo e usuário\n",
+        "\n",
+        "Custo real (`system.billing.usage` × `list_prices`) rateado por tokens. O faturamento chega com horas de atraso."
+       ]
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-18",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_custo",
+         "fields": [
+          {
+           "name": "aplicacao",
+           "expression": "`aplicacao`"
+          },
+          {
+           "name": "sum(custo_usd)",
+           "expression": "SUM(`custo_usd`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "aplicacao",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "aplicacao"
+        },
+        "y": {
+         "fieldName": "sum(custo_usd)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Custo",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "USD",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 4
+          }
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Custo por aplicação"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 2,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-19",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_custo",
+         "fields": [
+          {
+           "name": "centro_custo",
+           "expression": "`centro_custo`"
+          },
+          {
+           "name": "sum(custo_usd)",
+           "expression": "SUM(`custo_usd`)"
+          },
+          {
+           "name": "area_negocio",
+           "expression": "`area_negocio`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "centro_custo",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "centro_custo"
+        },
+        "y": {
+         "fieldName": "sum(custo_usd)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Custo",
+         "format": {
+          "type": "number-currency",
+          "currencyCode": "USD",
+          "abbreviation": "compact",
+          "decimalPlaces": {
+           "type": "max",
+           "places": 4
+          }
+         }
+        },
+        "color": {
+         "fieldName": "area_negocio",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "area_negocio"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Custo por centro de custo"
+       }
+      }
+     },
+     "position": {
+      "x": 6,
+      "y": 2,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-20",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "centro_custo",
+           "expression": "`centro_custo`"
+          },
+          {
+           "name": "sum(tokens)",
+           "expression": "SUM(`tokens`)"
+          },
+          {
+           "name": "aplicacao",
+           "expression": "`aplicacao`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "centro_custo",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "centro_custo"
+        },
+        "y": {
+         "fieldName": "sum(tokens)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Tokens"
+        },
+        "color": {
+         "fieldName": "aplicacao",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "aplicacao"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Tokens por centro de custo (tempo real)"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 7,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-21",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_uso",
+         "fields": [
+          {
+           "name": "usuario",
+           "expression": "`usuario`"
+          },
+          {
+           "name": "sum(tokens)",
+           "expression": "SUM(`tokens`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "sum(tokens)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Tokens"
+        },
+        "y": {
+         "fieldName": "usuario",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "usuario"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Tokens por usuário/aplicação (tempo real)"
+       }
+      }
+     },
+     "position": {
+      "x": 6,
+      "y": 7,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "tbl-22",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_custo",
+         "fields": [
+          {
+           "name": "hora",
+           "expression": "`hora`"
+          },
+          {
+           "name": "usuario",
+           "expression": "`usuario`"
+          },
+          {
+           "name": "aplicacao",
+           "expression": "`aplicacao`"
+          },
+          {
+           "name": "area_negocio",
+           "expression": "`area_negocio`"
+          },
+          {
+           "name": "centro_custo",
+           "expression": "`centro_custo`"
+          },
+          {
+           "name": "destination_model",
+           "expression": "`destination_model`"
+          },
+          {
+           "name": "tokens",
+           "expression": "`tokens`"
+          },
+          {
+           "name": "custo_usd",
+           "expression": "`custo_usd`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "hora",
+          "displayName": "Hora"
+         },
+         {
+          "fieldName": "usuario",
+          "displayName": "Usuário"
+         },
+         {
+          "fieldName": "aplicacao",
+          "displayName": "Aplicação"
+         },
+         {
+          "fieldName": "area_negocio",
+          "displayName": "Área"
+         },
+         {
+          "fieldName": "centro_custo",
+          "displayName": "Centro de custo"
+         },
+         {
+          "fieldName": "destination_model",
+          "displayName": "Modelo"
+         },
+         {
+          "fieldName": "tokens",
+          "displayName": "Tokens"
+         },
+         {
+          "fieldName": "custo_usd",
+          "displayName": "Custo (US$)"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Custo rateado por hora"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 12,
+      "width": 12,
+      "height": 6
+     }
+    }
+   ]
+  },
+  {
+   "name": "evidencias",
+   "displayName": "Evidências do piloto",
+   "pageType": "PAGE_TYPE_CANVAS",
+   "layoutVersion": "GRID_V1",
+   "layout": [
+    {
+     "widget": {
+      "name": "txt-23",
+      "multilineTextboxSpec": {
+       "lines": [
+        "## Resultado dos testes por atividade do plano\n",
+        "\n",
+        "Último resultado de cada verificação (`tb_resultados_testes`). NAO_VALIDADO = pré-requisito ausente, motivo na evidência."
+       ]
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-24",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_testes",
+         "fields": [
+          {
+           "name": "resultado",
+           "expression": "`resultado`"
+          },
+          {
+           "name": "sum(verificacoes)",
+           "expression": "SUM(`verificacoes`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "resultado",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "resultado"
+        },
+        "y": {
+         "fieldName": "sum(verificacoes)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Verificações"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Verificações por resultado"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 2,
+      "width": 4,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "bar-25",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_testes",
+         "fields": [
+          {
+           "name": "atividade",
+           "expression": "`atividade`"
+          },
+          {
+           "name": "sum(verificacoes)",
+           "expression": "SUM(`verificacoes`)"
+          },
+          {
+           "name": "resultado",
+           "expression": "`resultado`"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "atividade",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "atividade"
+        },
+        "y": {
+         "fieldName": "sum(verificacoes)",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Verificações"
+        },
+        "color": {
+         "fieldName": "resultado",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "resultado"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Verificações por atividade"
+       }
+      }
+     },
+     "position": {
+      "x": 4,
+      "y": 2,
+      "width": 8,
+      "height": 5
+     }
+    },
+    {
+     "widget": {
+      "name": "tbl-26",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_testes",
+         "fields": [
+          {
+           "name": "atividade",
+           "expression": "`atividade`"
+          },
+          {
+           "name": "teste",
+           "expression": "`teste`"
+          },
+          {
+           "name": "resultado",
+           "expression": "`resultado`"
+          },
+          {
+           "name": "ultima_execucao",
+           "expression": "`ultima_execucao`"
+          },
+          {
+           "name": "evidencia",
+           "expression": "`evidencia`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "atividade",
+          "displayName": "Atividade"
+         },
+         {
+          "fieldName": "teste",
+          "displayName": "Verificação"
+         },
+         {
+          "fieldName": "resultado",
+          "displayName": "Resultado"
+         },
+         {
+          "fieldName": "ultima_execucao",
+          "displayName": "Última execução"
+         },
+         {
+          "fieldName": "evidencia",
+          "displayName": "Evidência"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Matriz de evidências"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 7,
+      "width": 12,
+      "height": 8
+     }
+    },
+    {
+     "widget": {
+      "name": "tbl-27",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "ds_interacoes",
+         "fields": [
+          {
+           "name": "event_time",
+           "expression": "`event_time`"
+          },
+          {
+           "name": "usuario",
+           "expression": "`usuario`"
+          },
+          {
+           "name": "service",
+           "expression": "`service`"
+          },
+          {
+           "name": "destination_model",
+           "expression": "`destination_model`"
+          },
+          {
+           "name": "status_code",
+           "expression": "`status_code`"
+          },
+          {
+           "name": "latency_ms",
+           "expression": "`latency_ms`"
+          },
+          {
+           "name": "total_tokens",
+           "expression": "`total_tokens`"
+          },
+          {
+           "name": "prompt",
+           "expression": "`prompt`"
+          },
+          {
+           "name": "resposta",
+           "expression": "`resposta`"
+          },
+          {
+           "name": "ferramentas_acionadas",
+           "expression": "`ferramentas_acionadas`"
+          },
+          {
+           "name": "guardrail",
+           "expression": "`guardrail`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "event_time",
+          "displayName": "Quando"
+         },
+         {
+          "fieldName": "usuario",
+          "displayName": "Usuário"
+         },
+         {
+          "fieldName": "service",
+          "displayName": "Service"
+         },
+         {
+          "fieldName": "destination_model",
+          "displayName": "Modelo"
+         },
+         {
+          "fieldName": "status_code",
+          "displayName": "HTTP"
+         },
+         {
+          "fieldName": "latency_ms",
+          "displayName": "Latência (ms)"
+         },
+         {
+          "fieldName": "total_tokens",
+          "displayName": "Tokens"
+         },
+         {
+          "fieldName": "prompt",
+          "displayName": "Prompt"
+         },
+         {
+          "fieldName": "resposta",
+          "displayName": "Resposta"
+         },
+         {
+          "fieldName": "ferramentas_acionadas",
+          "displayName": "Ferramentas"
+         },
+         {
+          "fieldName": "guardrail",
+          "displayName": "Guardrail"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Interações recentes (prompt, resposta, ferramentas)"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 15,
+      "width": 12,
+      "height": 8
+     }
+    }
+   ]
+  }
+ ],
+ "uiSettings": {
+  "theme": {
+   "canvasBackgroundColor": {
+    "light": "#FCFCFC",
+    "dark": "#1F272D"
+   },
+   "widgetBackgroundColor": {
+    "light": "#FFFFFF",
+    "dark": "#11171C"
+   },
+   "widgetBorderColor": {
+    "light": "#FFFFFF",
+    "dark": "#11171C"
+   },
+   "fontColor": {
+    "light": "#1B3139",
+    "dark": "#E8ECF0"
+   },
+   "selectionColor": {
+    "light": "#2272B4",
+    "dark": "#8ACAFF"
+   },
+   "visualizationColors": [
+    "#FF3621",
+    "#1B3139",
+    "#FFA600",
+    "#00A972",
+    "#7B61FF",
+    "#2272B4",
+    "#BC4C96",
+    "#98A6AD"
+   ],
+   "widgetHeaderAlignment": "LEFT"
+  }
+ }
+}
