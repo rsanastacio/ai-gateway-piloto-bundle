@@ -18,6 +18,7 @@ Piloto Databricks AI Gateway*: centralização, observabilidade, FinOps, alertas
 | Provider simulado (HTTP 503) | `resources/gateway.yml` | Força o fallback sem depender de falha real |
 | Jobs `setup`, `testes`, `teste_budget`, `evidencias` | `resources/jobs.yml` | Configuração complementar e testes das atividades |
 | Experimento MLflow | `resources/jobs.yml` | Traces de RAG/agentes e avaliações de qualidade |
+| Endpoint Vector Search `piloto-ai-gateway-vs` (STORAGE_OPTIMIZED) | `resources/vector_search.yml` | Índice da base de conhecimento do RAG e do agente (o setup cria tabela e índice) |
 | Dashboard e 7 alertas SQL | `resources/observabilidade.yml` | Observabilidade, FinOps, alertas e evidências |
 
 O modelo homologado padrão é `system.ai.databricks-claude-sonnet-4-6` (disponível no Azure Databricks), com fallback

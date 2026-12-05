@@ -22,6 +22,8 @@ x-parametros: &parametros
   - {name: trace_table, default: "${var.trace_table}"}
   - {name: experimento, default: "${resources.experiments.experimento_piloto.name}"}
   - {name: mcp_connection, default: "${var.mcp_connection}"}
+  - {name: vs_endpoint, default: "${resources.vector_search_endpoints.vs_piloto.name}"}
+  - {name: vs_embedding_model, default: "${var.vs_embedding_model}"}
 
 resources:
   experiments:

@@ -1,0 +1,9 @@
+# Vector Search do RAG do piloto (atividade 06). O índice e a base de conhecimento são criados pelo job de setup,
+# porque o índice delta sync exige a tabela de origem já existente.
+# docs: https://docs.databricks.com/aws/en/vector-search/vector-search
+resources:
+  vector_search_endpoints:
+    vs_piloto:
+      name: piloto-ai-gateway-vs
+      # STORAGE_OPTIMIZED: menor custo; latência de centenas de ms, suficiente para o piloto.
+      endpoint_type: ${var.vs_endpoint_type}

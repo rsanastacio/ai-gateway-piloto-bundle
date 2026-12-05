@@ -19,6 +19,7 @@ Confira cada item antes do deploy. A coluna **Como conferir** mostra o comando o
 | Unity AI Gateway com model services de sistema | Destinos das services do piloto | `databricks ai-gateway list-model-services --parent schemas/system.ai --profile <profile>` |
 | Modelos da bundle existem em `system.ai` | O deploy falha com `Destination model ... does not exist` | `databricks ai-gateway get-model-service model-services/system.ai.claude-sonnet-4-6 --profile <profile>` (campo `pay_per_token_config.model`) |
 | **Cross-geo** habilitado em `brazilsouth` | Na região, todos os modelos pay-per-token exigem cross-geo | [Cross-geo processing](https://learn.microsoft.com/en-us/azure/databricks/resources/databricks-geos#cross-geo-processing) |
+| Vector Search e endpoint de embeddings `databricks-qwen3-embedding-0-6b` | RAG e agente (atividade 06). O endpoint Vector Search é cobrado enquanto existir | `databricks serving-endpoints get databricks-qwen3-embedding-0-6b --profile <profile>` |
 | SQL warehouse serverless | Dashboard, alertas e views | `databricks warehouses list --profile <profile>` |
 | Saída de rede para `httpbin.org` | O provider simulado de indisponibilidade (teste de fallback) chama `https://httpbin.org/status/503` | Se houver serverless network policy, libere o domínio ou o teste de fallback falha |
 

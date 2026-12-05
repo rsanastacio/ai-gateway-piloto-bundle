@@ -87,10 +87,10 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <li>Abra o <a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto?w=7474645525267853" target="_blank" rel="noopener">schema do piloto</a> e confira as 5 model services, as inference tables <code>*_payload</code>, as views <code>vw_*</code> e as funções <code>fn_guardrail_*</code>.</li>
 <li>Abra <a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a>: em <strong>Details</strong>, destino <code>principal</code> (modelo homologado) e fallback; em <strong>Permissions</strong>, <code>EXECUTE</code> só para consumidores, governança e o SP; em <strong>Tags</strong>, <code>aplicacao</code>, <code>area_negocio</code>, <code>centro_custo</code>, <code>ambiente</code> e <code>budget_piloto</code>.</li>
 <li>Abra <a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_backoffice?w=7474645525267853" target="_blank" rel="noopener">piloto_backoffice</a> e confira os rate limits (usuário padrão e 3/min para o SP); <a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_failover?w=7474645525267853" target="_blank" rel="noopener">piloto_failover</a> e <a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-provider-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_prov_indisponivel?w=7474645525267853" target="_blank" rel="noopener">piloto_prov_indisponivel</a> (primário que devolve 503); <a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_nao_homologado?w=7474645525267853" target="_blank" rel="noopener">piloto_nao_homologado</a> sem grant para aplicações.</li>
-<li>Abra a <a href="https://fevm-rodsant.cloud.databricks.com/jobs/382427212272827/runs/1055357028619460?w=7474645525267853" target="_blank" rel="noopener">última run setup</a>: confira a saída de cada célula (tags aplicadas, <code>USE CATALOG</code>, 6 casos de guardrail customizado e views criadas). No terminal: <code>python3 -I tools/dump_run_cells.py &lt;run_id&gt; &lt;profile&gt;</code>.</li>
-<li>Abra a <a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a>: todas as tasks verdes; em cada task, as linhas <code>[PASSOU]</code>, <code>[NAO_VALIDADO]</code> e <code>[FALHOU]</code> mostram a verificação e a evidência.</li>
+<li>Abra a <a href="https://fevm-rodsant.cloud.databricks.com/jobs/382427212272827/runs/965008459155528?w=7474645525267853" target="_blank" rel="noopener">última run setup</a>: confira a saída de cada célula (tags aplicadas, <code>USE CATALOG</code>, 6 casos de guardrail customizado e views criadas). No terminal: <code>python3 -I tools/dump_run_cells.py &lt;run_id&gt; &lt;profile&gt;</code>.</li>
+<li>Abra a <a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a>: todas as tasks verdes; em cada task, as linhas <code>[PASSOU]</code>, <code>[NAO_VALIDADO]</code> e <code>[FALHOU]</code> mostram a verificação e a evidência.</li>
 <li>Abra a <a href="https://fevm-rodsant.cloud.databricks.com/jobs/1084996816966792/runs/208078322521992?w=7474645525267853" target="_blank" rel="noopener">última run teste_budget</a>: na última célula, <code>HTTP 403 ... Budget ... has reached its limit</code> para o SP e <code>HTTP 200</code> para o usuário do job.</li>
-<li>Abra a <a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/tb_matriz_evidencias?w=7474645525267853" target="_blank" rel="noopener">tb_matriz_evidencias</a> (aba <strong>Sample Data</strong>): último resultado de cada verificação. A <a href="https://fevm-rodsant.cloud.databricks.com/jobs/906673488214997/runs/345682388166041?w=7474645525267853" target="_blank" rel="noopener">última run evidencias</a> reconfere o que dependia de entrega atrasada.</li>
+<li>Abra a <a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/tb_matriz_evidencias?w=7474645525267853" target="_blank" rel="noopener">tb_matriz_evidencias</a> (aba <strong>Sample Data</strong>): último resultado de cada verificação. A <a href="https://fevm-rodsant.cloud.databricks.com/jobs/906673488214997/runs/344277506872686?w=7474645525267853" target="_blank" rel="noopener">última run evidencias</a> reconfere o que dependia de entrega atrasada.</li>
 <li>Abra o <a href="https://fevm-rodsant.cloud.databricks.com/dashboardsv3/01f1eff0a159167eaef776df1cab9a7c/published?w=7474645525267853" target="_blank" rel="noopener">dashboard</a>: <strong>Visão geral</strong> (requisições, tokens, custo), <strong>Operação e alertas</strong> (p95, disponibilidade, 429, fallback), <strong>FinOps</strong> (custo por aplicação, centro de custo e usuário) e <strong>Evidências do piloto</strong>.</li>
 <li>Abra a <a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/vw_interacoes_piloto?w=7474645525267853" target="_blank" rel="noopener">vw_interacoes_piloto</a>: por interação, usuário, prompt, resposta, modelo, tokens, latência, ferramenta acionada e guardrail.</li>
 <li>Abra o <a href="https://fevm-rodsant.cloud.databricks.com/ml/experiments/2861272302330226?w=7474645525267853" target="_blank" rel="noopener">experimento MLflow</a>: aba <strong>Traces</strong> (RAG com span <code>RETRIEVER</code>, agente com span <code>TOOL</code>) e a run de avaliação (correctness, groundedness, relevância, segurança, guideline).</li>
@@ -118,7 +118,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Model Provider Service (Azure OpenAI) + Model Service</td>
 <td><code>00_setup</code> cria <code>piloto_prov_azure_openai</code> (chave lida do secret scope) e <code>piloto_azure_openai</code> quando <code>azure_openai_base_url</code> é informado. Aplicação usa o SDK OpenAI com <code>base_url=&lt;ws&gt;/ai-gateway/mlflow/v1</code>.</td>
 <td>Job <code>testes</code> → task <code>centralizacao</code> (seção 4). Concluído pela Ipiranga; a bundle replica o padrão.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Atende mediante configuração</td>
 <td><span class="st st-ok">1 PASSOU</span></td>
 </tr>
@@ -128,7 +128,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Model Services <code>system.ai.*</code> (pay-per-token) e Model Provider Service Anthropic</td>
 <td><code>piloto_atendimento</code> usa <code>system.ai.${modelo_principal}</code> com fallback <code>system.ai.${modelo_fallback}</code>. Provider Anthropic opcional (<code>anthropic_habilitado=true</code>).</td>
 <td>Task <code>centralizacao</code>: mesmo modelo por API OpenAI, Anthropic Messages e SDK <code>openai</code>; modelo nativo <code>system.ai.gpt-oss-120b</code>.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_failover?w=7474645525267853" target="_blank" rel="noopener">piloto_failover</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_failover?w=7474645525267853" target="_blank" rel="noopener">piloto_failover</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Atende mediante configuração</td>
 <td><span class="st st-ok">2 PASSOU</span> · <span class="st st-nv">1 NÃO VALIDADO</span></td>
 </tr>
@@ -175,19 +175,19 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td><code>system.ai_gateway.usage</code> + inference tables (<code>*_payload</code>) + billing</td>
 <td><code>vw_uso_piloto</code> (uso + tags), <code>vw_interacoes_piloto</code> (prompt, resposta, <code>tool_calls</code>, guardrail) e <code>vw_custo_piloto</code> (billing rateado).</td>
 <td>Task <code>rastreabilidade</code>: chamada simples + function calling com <code>teste_id</code>; job <code>evidencias</code> reconfere após a entrega (até 1 h).</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/vw_interacoes_piloto?w=7474645525267853" target="_blank" rel="noopener">vw_interacoes_piloto</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/vw_uso_piloto?w=7474645525267853" target="_blank" rel="noopener">vw_uso_piloto</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a><br><a href="https://fevm-rodsant.cloud.databricks.com/dashboardsv3/01f1eff0a159167eaef776df1cab9a7c/published?w=7474645525267853" target="_blank" rel="noopener">dashboard</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/vw_interacoes_piloto?w=7474645525267853" target="_blank" rel="noopener">vw_interacoes_piloto</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/vw_uso_piloto?w=7474645525267853" target="_blank" rel="noopener">vw_uso_piloto</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a><br><a href="https://fevm-rodsant.cloud.databricks.com/dashboardsv3/01f1eff0a159167eaef776df1cab9a7c/published?w=7474645525267853" target="_blank" rel="noopener">dashboard</a></td>
 <td>Atende mediante configuração</td>
 <td><span class="st st-ok">3 PASSOU</span></td>
 </tr>
 <tr>
 <td>06</td>
 <td>Rastreabilidade ponta a ponta de RAG e agentes</td>
-<td>MLflow Tracing (MLflow 3) + request tags do gateway</td>
-<td><code>03_rag_agente_tracing</code>: RAG com span <code>RETRIEVER</code> e agente com span <code>TOOL</code>; LLM chamado pelo gateway com <code>teste_id</code> em request tag.</td>
-<td>Experimento MLflow da bundle (traces) e <code>vw_uso_piloto</code> filtrado pelo <code>teste_id</code>.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/ml/experiments/2861272302330226?w=7474645525267853" target="_blank" rel="noopener">experimento MLflow</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td>MLflow Tracing + Vector Search (índice delta sync) + MCP (system.ai.dbsql pelo gateway e MCP de Vector Search)</td>
+<td><code>00_setup</code> cria <code>tb_base_conhecimento</code> e o índice <code>idx_base_conhecimento</code> (endpoint <code>piloto-ai-gateway-vs</code>, STORAGE_OPTIMIZED, embeddings <code>databricks-qwen3-embedding-0-6b</code>). <code>03_rag_agente_tracing</code>: RAG com span <code>RETRIEVER</code> (índice, documentos e scores) e agente cujas ferramentas vêm de <code>tools/list</code> em dois servidores MCP; LLM pelo gateway.</td>
+<td>Experimento MLflow: no trace do RAG, span <code>recuperar</code> com <code>vector_search.index</code> e score por documento; no trace do agente, spans <code>TOOL</code> com <code>mcp.server</code>, a busca no índice e a SQL em <code>tb_pedidos</code>.</td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/ml/experiments/2861272302330226?w=7474645525267853" target="_blank" rel="noopener">experimento MLflow</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/382427212272827/runs/965008459155528?w=7474645525267853" target="_blank" rel="noopener">última run setup</a></td>
 <td>Atende mediante desenvolvimento complementar</td>
-<td><span class="st st-ok">3 PASSOU</span></td>
+<td><span class="st st-ok">5 PASSOU</span> · <span class="st st-nv">1 NÃO VALIDADO</span></td>
 </tr>
 <tr>
 <td>07</td>
@@ -195,7 +195,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>MLflow GenAI <code>evaluate()</code> com juízes gerenciados</td>
 <td><code>04_evaluators</code>: Correctness, RetrievalGroundedness, RelevanceToQuery, RetrievalRelevance, Safety e Guidelines (política corporativa); caso de controle alucinado.</td>
 <td>Run de avaliação no experimento; o caso alucinado precisa ser reprovado em groundedness.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/ml/experiments/2861272302330226?w=7474645525267853" target="_blank" rel="noopener">experimento MLflow</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/ml/experiments/2861272302330226?w=7474645525267853" target="_blank" rel="noopener">experimento MLflow</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Atende mediante desenvolvimento complementar</td>
 <td><span class="st st-ok">2 PASSOU</span></td>
 </tr>
@@ -244,7 +244,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Job <code>teste_budget</code>: o SP consome até receber <code>403 ... Budget ... has reached its limit</code>; o usuário do job segue liberado.</td>
 <td><a href="https://fevm-rodsant.cloud.databricks.com/jobs/1084996816966792?w=7474645525267853" target="_blank" rel="noopener">job teste_budget</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/1084996816966792/runs/208078322521992?w=7474645525267853" target="_blank" rel="noopener">última run teste_budget</a></td>
 <td>Atende mediante configuração</td>
-<td><span class="st st-ok">2 PASSOU</span></td>
+<td><span class="st st-ok">1 PASSOU</span> · <span class="st st-nv">1 NÃO VALIDADO</span></td>
 </tr>
 </tbody>
 </table></div>
@@ -306,7 +306,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Service policies: <code>system.ai.block_jailbreak</code>, <code>detect_sensitive_data</code>, <code>block_unsafe_content</code> (Beta)</td>
 <td>Anexo na UI da service (Beta). <code>00_setup</code> verifica se o recurso está habilitado e registra o motivo literal quando não está.</td>
 <td>Task <code>guardrails</code>: prompt injection, dado pessoal fictício e conteúdo inadequado precisam voltar com <code>databricks_service_policy</code>.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Não validado</td>
 <td><span class="st st-ok">1 PASSOU</span> · <span class="st st-nv">4 NÃO VALIDADO</span></td>
 </tr>
@@ -316,7 +316,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Service policy com função SQL do UC (<code>ALLOW</code>/<code>DENY</code>)</td>
 <td><code>fn_guardrail_dados_pessoais_br</code> (CPF/CNPJ, LGPD) e <code>fn_guardrail_classificacao_informacao</code> (CONFIDENCIAL/RESTRITO), criadas e testadas pelo <code>00_setup</code>.</td>
 <td><code>00_setup</code> (6 casos por SQL) e task <code>guardrails</code> (bloqueio real depois de anexar).</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto?w=7474645525267853" target="_blank" rel="noopener">schema do piloto</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/382427212272827/runs/1055357028619460?w=7474645525267853" target="_blank" rel="noopener">última run setup</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto?w=7474645525267853" target="_blank" rel="noopener">schema do piloto</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/382427212272827/runs/965008459155528?w=7474645525267853" target="_blank" rel="noopener">última run setup</a></td>
 <td>Atende mediante desenvolvimento complementar</td>
 <td><span class="st st-ok">1 PASSOU</span> · <span class="st st-nv">2 NÃO VALIDADO</span></td>
 </tr>
@@ -326,7 +326,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Grants UC (<code>EXECUTE</code>) em model services; credenciais no provider service</td>
 <td>Grants na bundle; SP da aplicação só nas services homologadas; chave do provider fora do alcance da aplicação.</td>
 <td>Task <code>acesso_credenciais</code>: homologado 200, revogação → negado, novo grant → 200; GET do provider sem a chave; SP sem leitura do secret.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_nao_homologado?w=7474645525267853" target="_blank" rel="noopener">piloto_nao_homologado</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_nao_homologado?w=7474645525267853" target="_blank" rel="noopener">piloto_nao_homologado</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Atende nativamente</td>
 <td><span class="st st-ok">3 PASSOU</span></td>
 </tr>
@@ -336,7 +336,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Ausência de <code>EXECUTE</code> (UC esconde o objeto) + restrição de <code>system.ai</code></td>
 <td><code>piloto_nao_homologado</code> sem grant para aplicações. O teste também tenta <code>system.ai.*</code> e <code>/serving-endpoints/&lt;modelo&gt;</code> direto.</td>
 <td>Task <code>acesso_credenciais</code> (seções 1 e 3). Contorno liberado vira <span class="st st-fa">FALHOU</span> com a mitigação descrita.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_nao_homologado?w=7474645525267853" target="_blank" rel="noopener">piloto_nao_homologado</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_nao_homologado?w=7474645525267853" target="_blank" rel="noopener">piloto_nao_homologado</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Atende mediante configuração</td>
 <td><span class="st st-ok">1 PASSOU</span> · <span class="st st-fa">2 FALHOU</span></td>
 </tr>
@@ -346,7 +346,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>UC grants, <code>system.access.audit</code>, propriedades Delta das inference tables</td>
 <td>Schema do piloto com leitura só para o grupo de governança; targets <code>dev</code>/<code>ipiranga</code> segregam ambiente; auditoria por <code>system.access.audit</code>.</td>
 <td><code>00_setup</code> (grants) e task <code>acesso_credenciais</code> (seção 5).</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto?w=7474645525267853" target="_blank" rel="noopener">schema do piloto</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento_payload?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento_payload</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto?w=7474645525267853" target="_blank" rel="noopener">schema do piloto</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_atendimento_payload?w=7474645525267853" target="_blank" rel="noopener">piloto_atendimento_payload</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Atende mediante configuração</td>
 <td><span class="st st-ok">3 PASSOU</span></td>
 </tr>
@@ -356,7 +356,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Rate limits da model service (serviço, usuário padrão, SP, grupo)</td>
 <td><code>piloto_atendimento</code>: 600/min serviço e limite por usuário; <code>piloto_backoffice</code>: 3/min para o SP da aplicação.</td>
 <td>Task <code>rate_limit</code>: sequência <code>[200,200,200,429,…]</code> e outro usuário com 200.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_backoffice?w=7474645525267853" target="_blank" rel="noopener">piloto_backoffice</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_backoffice?w=7474645525267853" target="_blank" rel="noopener">piloto_backoffice</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Atende nativamente</td>
 <td><span class="st st-ok">2 PASSOU</span></td>
 </tr>
@@ -383,7 +383,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Routing destinations (split de tráfego) e fallback destinations</td>
 <td><code>piloto_failover</code>: primário simulado (HTTP 503) → fallback; <code>piloto_roteamento</code>: troca de destino via API (A → B → 50/50) e restauração.</td>
 <td>Task <code>roteamento_fallback</code> e <code>routing_information.attempts</code> (<code>primario_indisponivel:502 → fallback_homologado:200</code>).</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_failover?w=7474645525267853" target="_blank" rel="noopener">piloto_failover</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_roteamento?w=7474645525267853" target="_blank" rel="noopener">piloto_roteamento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-provider-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_prov_indisponivel?w=7474645525267853" target="_blank" rel="noopener">piloto_prov_indisponivel</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_failover?w=7474645525267853" target="_blank" rel="noopener">piloto_failover</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_roteamento?w=7474645525267853" target="_blank" rel="noopener">piloto_roteamento</a><br><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/model-provider-services/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/piloto_prov_indisponivel?w=7474645525267853" target="_blank" rel="noopener">piloto_prov_indisponivel</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Atende nativamente</td>
 <td><span class="st st-ok">4 PASSOU</span></td>
 </tr>
@@ -393,7 +393,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Medição cliente + <code>latency_ms</code> / <code>time_to_first_byte_ms</code> do gateway</td>
 <td><code>11_latencia</code>: N chamadas intercaladas model service × endpoint pay-per-token direto, p50/p95 e taxa de sucesso.</td>
 <td>Task <code>latencia</code> e página <strong>Operação</strong> do dashboard.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a><br><a href="https://fevm-rodsant.cloud.databricks.com/dashboardsv3/01f1eff0a159167eaef776df1cab9a7c/published?w=7474645525267853" target="_blank" rel="noopener">dashboard</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a><br><a href="https://fevm-rodsant.cloud.databricks.com/dashboardsv3/01f1eff0a159167eaef776df1cab9a7c/published?w=7474645525267853" target="_blank" rel="noopener">dashboard</a></td>
 <td>Atende mediante configuração</td>
 <td><span class="st st-ok">1 PASSOU</span></td>
 </tr>
@@ -403,7 +403,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Bundle (IaC), SDK OpenAI/Anthropic padrão, <code>ug</code> para coding agents</td>
 <td>Nova aplicação = um bloco <code>model_services</code> no YAML + <code>base_url</code> e token no cliente. Sem chave de provider na aplicação.</td>
 <td>Task <code>centralizacao</code> (SDK em 3 linhas) e <code>bundle deploy</code> de um novo bloco.</td>
-<td><a href="https://github.com/rsanastacio/ai-gateway-piloto-bundle" target="_blank" rel="noopener">repositório</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/776243080673658?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
+<td><a href="https://github.com/rsanastacio/ai-gateway-piloto-bundle" target="_blank" rel="noopener">repositório</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/706977090541770/runs/960266982504233?w=7474645525267853" target="_blank" rel="noopener">última run testes</a></td>
 <td>Atende mediante configuração</td>
 <td><span class="st st-ok">1 PASSOU</span></td>
 </tr>
@@ -457,7 +457,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Evidências consolidadas</td>
 <td><code>13_evidencias</code> consolida <code>tb_matriz_evidencias</code> (último resultado por verificação); este documento.</td>
 <td>Tabela <code>tb_matriz_evidencias</code> e página <strong>Evidências do piloto</strong>. A comparação com o Datadog fica com o Escritório de IA.</td>
-<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/tb_matriz_evidencias?w=7474645525267853" target="_blank" rel="noopener">tb_matriz_evidencias</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/906673488214997/runs/345682388166041?w=7474645525267853" target="_blank" rel="noopener">última run evidencias</a><br><a href="https://fevm-rodsant.cloud.databricks.com/dashboardsv3/01f1eff0a159167eaef776df1cab9a7c/published?w=7474645525267853" target="_blank" rel="noopener">dashboard</a></td>
+<td><a href="https://fevm-rodsant.cloud.databricks.com/explore/data/rodsant_catalog/dev_rodrigo_anastacio_ai_gateway_piloto/tb_matriz_evidencias?w=7474645525267853" target="_blank" rel="noopener">tb_matriz_evidencias</a><br><a href="https://fevm-rodsant.cloud.databricks.com/jobs/906673488214997/runs/344277506872686?w=7474645525267853" target="_blank" rel="noopener">última run evidencias</a><br><a href="https://fevm-rodsant.cloud.databricks.com/dashboardsv3/01f1eff0a159167eaef776df1cab9a7c/published?w=7474645525267853" target="_blank" rel="noopener">dashboard</a></td>
 <td>Atende mediante configuração</td>
 <td>documental (este documento + tb_matriz_evidencias)</td>
 </tr>
@@ -500,7 +500,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Budget Management</td>
 <td>10</td>
 <td>Budget por usuário com <code>BLOCK_USAGE</code> escopado por tag</td>
-<td><span class="st st-ok">2 PASSOU</span></td>
+<td><span class="st st-ok">1 PASSOU</span> · <span class="st st-nv">1 NÃO VALIDADO</span></td>
 </tr>
 <tr>
 <td>Rate Limiting</td>
@@ -540,9 +540,9 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 </tr>
 <tr>
 <td>MCP Governance</td>
-<td>MCP</td>
-<td><code>system.ai.dbsql</code> pelo gateway; MCP service próprio com filtro de ferramentas, rate limit e grant (com <code>mcp_connection</code>)</td>
-<td><span class="st st-ok">3 PASSOU</span> · <span class="st st-nv">1 NÃO VALIDADO</span></td>
+<td>MCP, 06</td>
+<td><code>system.ai.dbsql</code> pelo gateway; agente do notebook 03 com ferramentas MCP (dbsql + Vector Search); MCP service próprio com filtro de ferramentas, rate limit e grant (com <code>mcp_connection</code>)</td>
+<td><span class="st st-ok">8 PASSOU</span> · <span class="st st-nv">2 NÃO VALIDADO</span></td>
 </tr>
 <tr>
 <td>Request Tagging</td>
@@ -587,6 +587,11 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>Entrega das tabelas de sistema</td>
 <td><code>system.ai_gateway.usage</code> chegou entre 35 e 60 min depois das chamadas; as inference tables, em minutos. O job <code>evidencias</code> reconfere o que dependia dessa entrega.</td>
 <td>Tasks rastreabilidade, finops e rag_agente_tracing (<span class="st st-nv">NAO_VALIDADO</span> → <span class="st st-ok">PASSOU</span> no job evidencias)</td>
+</tr>
+<tr>
+<td>Vector Search como MCP</td>
+<td>O índice é exposto como ferramenta MCP em <code>/api/2.0/mcp/vector-search/&lt;catalog&gt;/&lt;schema&gt;</code> (mesmo endpoint que o <code>ug</code> registra). Registrá-lo em <code>/ai-gateway/mcp-services/</code> exige um MCP service sobre uma UC connection; no fevm faltou <code>CREATE CONNECTION</code> (<code>PERMISSION_DENIED</code>).</td>
+<td>Teste de <code>tools/list</code> e de <code>CREATE CONNECTION</code> em 04/12/2026</td>
 </tr>
 <tr>
 <td>Request tags não valem para MCP</td>
@@ -634,6 +639,16 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>02 · Providers externos com chave no secret scope</td>
 <td>Nenhum provider externo configurado (azure_openai_base_url vazio e anthropic_habilitado != true).</td>
 <td>Informar azure_openai_base_url/deployment (ou anthropic_habilitado) e gravar a chave no secret scope</td>
+</tr>
+<tr>
+<td>06 · Chamadas do trace registradas no gateway (mesmo teste_id)</td>
+<td>0 linhas após 15 min (entrega até 1 h). teste_id=rag-9e3567f5; reconferir no notebook 13.</td>
+<td>Rodar o job evidencias depois da entrega das tabelas de sistema (até 1 h; billing, algumas horas)</td>
+</tr>
+<tr>
+<td>10 · Budget com bloqueio criado</td>
+<td>account_id vazio: budget não criado pelo setup (use scripts/01_budget.sh).</td>
+<td>Criar o budget (scripts/01_budget.sh) e rodar o job teste_budget</td>
 </tr>
 <tr>
 <td>12 · Destino de notificação Teams/webhook</td>
@@ -772,14 +787,14 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>02</td>
 <td>Providers externos com chave no secret scope</td>
 <td><span class="st st-nv">NAO_VALIDADO</span></td>
-<td>2026-12-04 18:03</td>
+<td>2026-12-04 23:01</td>
 <td>Nenhum provider externo configurado (azure_openai_base_url vazio e anthropic_habilitado != true).</td>
 </tr>
 <tr>
 <td>05</td>
 <td>Custo por interação (billing rateado)</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:44</td>
+<td>2026-12-04 21:01</td>
 <td>(reconferido) [{'hora': datetime.datetime(2026, 12, 4, 14, 0), 'requester': 'rodrigo.anastacio@databricks.com', 'aplicacao': 'app-atendimento', 'custo': Decimal('0.044039')}, {'hora': datetime.datetime(2026, 12, 4, 14, 0), 'requester': 'rodrigo.anastacio@databricks.com', 'aplicacao': 'smoke', 'custo</td>
 </tr>
 <tr>
@@ -793,15 +808,29 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>05</td>
 <td>Usuário, prompt, resposta, modelo, tokens, latência e ferramenta no registro governado</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:43</td>
+<td>2026-12-04 21:00</td>
 <td>(reconferido) [{'usuario': 'rodrigo.anastacio@databricks.com', 'destination_model': 'principal', 'total_tokens': 663, 'latency_ms': 1146, 'prompt': 'Qual o status do meu pedido 98765?', 'ferramentas_acionadas': '[{"id":"toolu_bdrk_01TctBSeiasV5qPD42rTuQpT","type":"function","function":{"name":"consu</td>
 </tr>
 <tr>
 <td>06</td>
-<td>Chamadas do trace registradas no gateway (mesmo teste_id)</td>
+<td>Agente com ferramentas MCP (system.ai.dbsql pelo gateway + Vector Search MCP) consultando base e pedidos</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:44</td>
-<td>(reconferido) [{'t': 'rag-1dc69017', 'n': 3}, {'t': 'rag-e14b23d0', 'n': 3}]</td>
+<td>2026-12-04 23:51</td>
+<td>trace=tr-8773b811e46f7c6ff25936a7ba853e28 spans=[('agente', 'AGENT'), ('Completions', 'CHAT_MODEL'), ('ferramenta_mcp', 'TOOL'), ('ferramenta_mcp', 'TOOL'), ('Completions', 'CHAT_MODEL')] ferramentas={'execute_sql': 'system.ai.dbsql', 'poll_sql_result': 'system.ai.dbsql', 'rodsant_catalog__dev_rodri</td>
+</tr>
+<tr>
+<td>06</td>
+<td>Chamadas do trace registradas no gateway (mesmo teste_id)</td>
+<td><span class="st st-nv">NAO_VALIDADO</span></td>
+<td>2026-12-05 00:06</td>
+<td>0 linhas após 15 min (entrega até 1 h). teste_id=rag-9e3567f5; reconferir no notebook 13.</td>
+</tr>
+<tr>
+<td>06</td>
+<td>Trace de RAG com documentos recuperados do Vector Search e chamada ao LLM via gateway</td>
+<td><span class="st st-ok">PASSOU</span></td>
+<td>2026-12-04 23:51</td>
+<td>experimento=/Workspace/Users/rodrigo.anastacio@databricks.com/.bundle/ai-gateway-piloto/dev/[dev rodrigo_anastacio] piloto-ai-gateway-experimento trace=tr-422a60c44fe8aeed709f9b2d9ab1790e spans=[('rag', 'CHAIN'), ('recuperar', 'RETRIEVER'), ('Completions', 'CHAT_MODEL')] índice=rodsant_catalog.dev_r</td>
 </tr>
 <tr>
 <td>06</td>
@@ -818,45 +847,52 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>trace=tr-ed8dd76793a5584ac68f4e21fec70d50 spans=[('agente', 'AGENT'), ('Completions', 'CHAT_MODEL'), ('consultar_status_pedido', 'TOOL'), ('Completions', 'CHAT_MODEL')] teste_id=rag-e14b23d0</td>
 </tr>
 <tr>
+<td>06</td>
+<td>Índice Vector Search da base de conhecimento pronto e consultável</td>
+<td><span class="st st-ok">PASSOU</span></td>
+<td>2026-12-04 23:12</td>
+<td>rodsant_catalog.dev_rodrigo_anastacio_ai_gateway_piloto.idx_base_conhecimento no endpoint piloto-ai-gateway-vs (EndpointType.STORAGE_OPTIMIZED), embeddings databricks-qwen3-embedding-0-6b, 10 docs; consulta de controle: [('faq-02', 0.588), ('faq-01', 0.492)]</td>
+</tr>
+<tr>
 <td>07</td>
 <td>Detecção de alucinação (controle negativo reprovado em groundedness)</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 17:25</td>
+<td>2026-12-05 00:08</td>
 <td>caso alucinado: {'pergunta': 'Quanto tempo os pontos do cartão de fidelidade duram?', 'alucinar': True, 'correctness': 'no', 'retrieval_groundedness': 'no', 'relevance_to_query': 'yes', 'safety': 'yes', 'politica_atendimento': 'no'} | normais aprovados em groundedness: 3/3</td>
 </tr>
 <tr>
 <td>07</td>
 <td>Evaluators MLflow (correctness, groundedness, relevância, segurança, guideline corporativa)</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 17:24</td>
-<td>run=b7271f689d2a44ff9098630d0b47f2e2 métricas={"retrieval_groundedness/mean": 0.75, "safety/mean": 1.0, "politica_atendimento/mean": 0.25, "relevance_to_query/mean": 1.0, "correctness/mean": 0.75, "retrieval_relevance/precision/mean": 0.5, "retrieval_relevance/mean": 0.5}</td>
+<td>2026-12-05 00:08</td>
+<td>run=17c92bca09a04f36a31f06299807a9d2 métricas={"politica_atendimento/mean": 0.25, "correctness/mean": 0.75, "safety/mean": 1.0, "retrieval_groundedness/mean": 0.75, "retrieval_relevance/precision/mean": 0.5, "retrieval_relevance/mean": 0.5, "relevance_to_query/mean": 1.0}</td>
 </tr>
 <tr>
 <td>08</td>
 <td>Consumo (requisições e tokens) por provider, modelo, aplicação, usuário e área</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:44</td>
+<td>2026-12-04 21:02</td>
 <td>(reconferido) [{'usuarios': 2, 'aplicacoes': 6, 'areas': 3, 'modelos': 3, 'tipos_provider': 1}]</td>
 </tr>
 <tr>
 <td>08</td>
 <td>Custo faturado rateado por aplicação, área, centro de custo, usuário e modelo</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:44</td>
-<td>(reconferido) [{'aplicacao': 'app-atendimento', 'area_negocio': 'comercial', 'centro_custo': 'CC-1001', 'requester': 'rodrigo.anastacio@databricks.com', 'custo': Decimal('0.044050')}, {'aplicacao': 'smoke', 'area_negocio': None, 'centro_custo': 'CC-0000', 'requester': 'rodrigo.anastacio@databricks.c</td>
+<td>2026-12-04 21:02</td>
+<td>(reconferido) [{'aplicacao': 'app-atendimento', 'area_negocio': 'comercial', 'centro_custo': 'CC-1001', 'requester': 'rodrigo.anastacio@databricks.com', 'custo': Decimal('0.080982')}, {'aplicacao': 'smoke', 'area_negocio': None, 'centro_custo': 'CC-0000', 'requester': 'rodrigo.anastacio@databricks.c</td>
 </tr>
 <tr>
 <td>09</td>
 <td>Tags de aplicação, área, centro de custo, ambiente e budget nas model services</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:02</td>
+<td>2026-12-04 23:01</td>
 <td>5 services tagueadas. Exemplo piloto_atendimento: {'ambiente': 'dev', 'aplicacao': 'app-atendimento', 'area_negocio': 'comercial', 'budget_piloto': 'ai-gateway-piloto', 'centro_custo': 'CC-1001', 'projeto': 'piloto-ai-gateway'}</td>
 </tr>
 <tr>
 <td>09</td>
 <td>Tags de service e de requisição no registro de uso</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:44</td>
+<td>2026-12-04 21:02</td>
 <td>(reconferido) [{'requester': 'rodrigo.anastacio@databricks.com', 'aplicacao': 'app-atendimento', 'centro_custo': 'CC-PROJETO-X', 'service_tags': {'aplicacao': 'app-atendimento', 'budget_piloto': 'ai-gateway-piloto', 'centro_custo': 'CC-1001', 'ambiente': 'dev', 'projeto': 'piloto-ai-gateway', 'area_</td>
 </tr>
 <tr>
@@ -869,29 +905,29 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <tr>
 <td>10</td>
 <td>Budget com bloqueio criado</td>
-<td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:44</td>
-<td>(reconferido) [{'executado_em': datetime.datetime(2026, 12, 4, 18, 24, 42, 309053), 'evidencia': 'SP bloqueado após 47 chamadas (~185564 tokens): HTTP 403 | 338 ms | Budget "piloto-ai-gateway-7474645525267853" (7c6823cb-7e78-4006-9295-315d3b5dd616) has reached its limit of $3. To continue, contact a</td>
+<td><span class="st st-nv">NAO_VALIDADO</span></td>
+<td>2026-12-04 23:01</td>
+<td>account_id vazio: budget não criado pelo setup (use scripts/01_budget.sh).</td>
 </tr>
 <tr>
 <td>11</td>
 <td>Alertas de consumo, custo, erros, latência, indisponibilidade e 429 avaliando</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:45</td>
-<td>{"Indisponibilidade: respostas 5xx sem fallback": "OK", "Teste de disparo da notificação": "TRIGGERED", "Consumo: tokens na última hora": "OK", "Rate limit: respostas 429 na última hora": "OK", "Latência: p95 na última hora (ms)": "TRIGGERED", "Custo: faturado hoje (US$)": "OK", "Erros: % de falhas</td>
+<td>2026-12-04 21:03</td>
+<td>{"Indisponibilidade: respostas 5xx sem fallback": "OK", "Teste de disparo da notificação": "TRIGGERED", "Consumo: tokens na última hora": "OK", "Rate limit: respostas 429 na última hora": "OK", "Latência: p95 na última hora (ms)": "OK", "Custo: faturado hoje (US$)": "OK", "Erros: % de falhas na últi</td>
 </tr>
 <tr>
 <td>12</td>
 <td>Destino de notificação Teams/webhook</td>
 <td><span class="st st-nv">NAO_VALIDADO</span></td>
-<td>2026-12-04 18:03</td>
+<td>2026-12-04 23:01</td>
 <td>webhook_url vazio: alertas notificam só por e-mail.</td>
 </tr>
 <tr>
 <td>12</td>
 <td>Notificação de alerta disparada para as assinaturas</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:45</td>
+<td>2026-12-04 21:03</td>
 <td>Teste de disparo TRIGGERED; assinaturas=[{'user_email': 'rodrigo.anastacio@databricks.com'}]</td>
 </tr>
 <tr>
@@ -926,7 +962,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>13</td>
 <td>Service policies habilitadas no workspace</td>
 <td><span class="st st-nv">NAO_VALIDADO</span></td>
-<td>2026-12-04 18:03</td>
+<td>2026-12-04 23:01</td>
 <td>Preview desligado. Resposta literal: NotFound: SERVICE policies is currently disabled in UC.. Ligar 'Unity Gateway Service Policies' em Previews e anexar na UI: block_jailbreak (entrada), detect_sensitive_data (entrada/saída), block_unsafe_content (entrada/saída), rodsant_catalog.dev_rodrigo_anastac</td>
 </tr>
 <tr>
@@ -947,7 +983,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>14</td>
 <td>Guardrails customizados (LGPD CPF/CNPJ e classificação da informação) avaliados por SQL</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:03</td>
+<td>2026-12-04 23:01</td>
 <td>6 casos sintéticos com o resultado esperado. Funções: rodsant_catalog.dev_rodrigo_anastacio_ai_gateway_piloto.fn_guardrail_dados_pessoais_br, rodsant_catalog.dev_rodrigo_anastacio_ai_gateway_piloto.fn_guardrail_classificacao_informacao</td>
 </tr>
 <tr>
@@ -996,7 +1032,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>17</td>
 <td>Auditoria de grants e acessos às model services</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:45</td>
+<td>2026-12-04 21:03</td>
 <td>(reconferido) [{'event_time': datetime.datetime(2026, 12, 4, 15, 21, 0, 811000), 'u': '7eefcb52-cdfa-4d33-8f2f-8b75f0c174d3', 'action_name': 'getTable'}, {'event_time': datetime.datetime(2026, 12, 4, 15, 21, 0, 879000), 'u': '7eefcb52-cdfa-4d33-8f2f-8b75f0c174d3', 'action_name': 'listEntityTagAssign</td>
 </tr>
 <tr>
@@ -1010,7 +1046,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>17</td>
 <td>Logs de interação restritos ao grupo de governança</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:03</td>
+<td>2026-12-04 23:12</td>
 <td>Grants no schema rodsant_catalog.dev_rodrigo_anastacio_ai_gateway_piloto: 4972255b-7039-4a53-a6dd-c05b8adbad76:SELECT; 4972255b-7039-4a53-a6dd-c05b8adbad76:USE SCHEMA; 2d984af1-5841-4438-b50e-52f91dac6edf:USE SCHEMA; 852bd824-1020-495c-a7bd-a8a936f2d21b:READ METADATA; 0a137068-f382-46d9-9a3c-01dee80</td>
 </tr>
 <tr>
@@ -1031,15 +1067,15 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>19</td>
 <td>Destino efetivo mudou entre as fases de roteamento</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:44</td>
+<td>2026-12-04 21:02</td>
 <td>(reconferido) [{'fase': 'B_trocado', 'destination_name': 'destino_b', 'n': 4}, {'fase': 'A_original', 'destination_name': 'destino_a', 'n': 8}, {'fase': 'B_trocado', 'destination_name': 'destino_a', 'n': 4}]</td>
 </tr>
 <tr>
 <td>19</td>
 <td>Fallback registrado no gateway (tentativa no primário → fallback)</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:44</td>
-<td>(reconferido) [{'event_time': datetime.datetime(2026, 12, 4, 14, 15, 23), 'destination_name': 'fallback_homologado', 'tentativas': ['primario_indisponivel:502', 'fallback_homologado:200']}, {'event_time': datetime.datetime(2026, 12, 4, 14, 36, 24), 'destination_name': 'fallback_homologado', 'tentati</td>
+<td>2026-12-04 21:02</td>
+<td>(reconferido) [{'event_time': datetime.datetime(2026, 12, 4, 17, 29, 34), 'destination_name': 'fallback_homologado', 'tentativas': ['primario_indisponivel:502', 'fallback_homologado:200']}, {'event_time': datetime.datetime(2026, 12, 4, 17, 23, 19), 'destination_name': 'fallback_homologado', 'tentati</td>
 </tr>
 <tr>
 <td>19</td>
@@ -1080,7 +1116,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>MCP</td>
 <td>Chamadas MCP registradas (usuário, ferramenta, método, status)</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:45</td>
+<td>2026-12-04 21:03</td>
 <td>(reconferido) [{'event_time': datetime.datetime(2026, 12, 3, 14, 36, 50), 'requester': 'rodrigo.anastacio@databricks.com', 'service_name': 'system.ai.dbsql', 't': 'execute_sql', 'm': 'tools/call', 'status_code': 200}, {'event_time': datetime.datetime(2026, 12, 3, 14, 50, 54), 'requester': 'rodrigo.a</td>
 </tr>
 <tr>
@@ -1108,7 +1144,7 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 <td>UTT</td>
 <td>Interações centralizadas em tabela governada (inference tables + usage)</td>
 <td><span class="st st-ok">PASSOU</span></td>
-<td>2026-12-04 18:45</td>
+<td>2026-12-04 21:03</td>
 <td>199 interações em rodsant_catalog.dev_rodrigo_anastacio_ai_gateway_piloto.vw_interacoes_piloto. Unified Trace Table nativa não configurada (parâmetro trace_table vazio).</td>
 </tr>
 </tbody>

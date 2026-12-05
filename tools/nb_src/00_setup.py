@@ -279,6 +279,90 @@ else:
         f"{nome_budget} ({budget_id}): US$ {P['budget_limite_usd']}/usuário/mês, BLOCK_USAGE, tag {P['budget_tag_key']}={P['budget_tag_value']}")
 
 # %% [markdown]
+# ## 7b. Base de conhecimento e índice Vector Search (RAG da atividade 06)
+#
+# Tabela Delta com Change Data Feed → índice *delta sync* com embeddings gerenciados (`vs_embedding_model`) no
+# endpoint da bundle (`vs_endpoint`). O índice é recriado só se não existir; a base é regravada e o índice sincronizado.
+# docs: https://docs.databricks.com/aws/en/vector-search/create-vector-search
+
+# %%
+from databricks.sdk.service.vectorsearch import (DeltaSyncVectorIndexSpecRequest, EmbeddingSourceColumn,
+                                                 PipelineType, VectorIndexType)
+TAB_KB, IDX_KB = f"{FQ}.tb_base_conhecimento", f"{FQ}.idx_base_conhecimento"
+DOCS = [
+    ("faq-01", "Programa de fidelidade", "O cartão de fidelidade acumula 1 ponto a cada R$ 1 em combustível. Os pontos expiram em 12 meses."),
+    ("faq-02", "Troca de óleo grátis", "A troca de óleo grátis vale para clientes com 500 pontos ou mais, uma vez por semestre, em postos participantes."),
+    ("faq-03", "Horário do chat", "O atendimento por chat funciona das 7h às 22h, todos os dias. Fora desse horário, use o e-mail de atendimento."),
+    ("faq-04", "Nota fiscal", "A nota fiscal fica disponível no aplicativo em até 24 horas após o abastecimento."),
+    ("faq-05", "Formas de pagamento", "Os postos aceitam cartão de crédito, débito, Pix e pagamento pelo aplicativo. Não aceitam cheque."),
+    ("faq-06", "Reembolso", "Pedidos de reembolso por cobrança indevida são analisados em até 5 dias úteis e pagos na mesma forma de pagamento."),
+    ("faq-07", "Loja de conveniência", "As lojas de conveniência funcionam 24 horas nos postos de rodovia e das 6h à meia-noite nos postos urbanos."),
+    ("faq-08", "Calibragem de pneus", "A calibragem de pneus é gratuita em todos os postos, inclusive para motos."),
+    ("faq-09", "Aditivada", "A gasolina aditivada contém detergentes que ajudam a manter o sistema de injeção limpo; o consumo é igual ao da comum."),
+    ("faq-10", "Cadastro no app", "O cadastro no aplicativo exige CPF, e-mail e telefone. A validação do telefone é feita por SMS."),
+]
+spark.createDataFrame(DOCS, "id string, titulo string, conteudo string").write.mode("overwrite") \
+    .option("overwriteSchema", "true").saveAsTable(TAB_KB)
+spark.sql(f"ALTER TABLE {TAB_KB} SET TBLPROPERTIES (delta.enableChangeDataFeed = true)")
+
+# Pedidos fictícios: o agente do notebook 03 consulta por SQL via MCP (system.ai.dbsql) pelo gateway.
+PEDIDOS = [("98765", "em rota de entrega", "amanhã até 18h", "app"), ("12345", "entregue", "entregue em 02/12", "site"),
+           ("55501", "aguardando pagamento", "após confirmação do Pix", "app"), ("77002", "em separação", "em 2 dias úteis", "loja")]
+spark.createDataFrame(PEDIDOS, "numero_pedido string, status string, previsao_entrega string, canal string") \
+    .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{FQ}.tb_pedidos")
+
+# O deploy cria o endpoint de forma assíncrona: espera ONLINE antes de criar o índice.
+t_ep = time.time()
+while True:
+    ep = w.vector_search_endpoints.get_endpoint(P["vs_endpoint"])
+    estado = ep.endpoint_status.state.value if ep.endpoint_status and ep.endpoint_status.state else None
+    if estado == "ONLINE":
+        break
+    assert time.time() - t_ep < 1800 and estado != "OFFLINE", f"Endpoint {P['vs_endpoint']} não ficou ONLINE: {ep.endpoint_status}"
+    time.sleep(30)
+print("endpoint:", ep.name, ep.endpoint_type, ep.endpoint_status.state if ep.endpoint_status else None)
+ok, _ = api_seguro(w, "GET", f"/api/2.0/vector-search/indexes/{IDX_KB}")
+if not ok:
+    w.vector_search_indexes.create_index(
+        name=IDX_KB, endpoint_name=P["vs_endpoint"], primary_key="id", index_type=VectorIndexType.DELTA_SYNC,
+        delta_sync_index_spec=DeltaSyncVectorIndexSpecRequest(
+            source_table=TAB_KB, pipeline_type=PipelineType.TRIGGERED, columns_to_sync=["id", "titulo", "conteudo"],
+            embedding_source_columns=[EmbeddingSourceColumn(name="conteudo", embedding_model_endpoint_name=P["vs_embedding_model"])]))
+    print("índice criado:", IDX_KB)
+
+# %%
+def indice_pronto():
+    st = w.vector_search_indexes.get_index(IDX_KB).status
+    return bool(st and st.ready), st
+
+t0 = time.time()
+pronto, st = indice_pronto()
+while not pronto and time.time() - t0 < 1800:
+    time.sleep(30)
+    pronto, st = indice_pronto()
+assert pronto, f"Índice não ficou pronto em 30 min: {st}"
+try:
+    w.vector_search_indexes.sync_index(IDX_KB)  # TRIGGERED: puxa a versão atual da base
+except Exception as e:  # noqa: BLE001 - sync já em andamento é aceitável; outro erro re-sobe
+    if "already" not in str(e).lower() and "in progress" not in str(e).lower():
+        raise
+time.sleep(30)
+while True:
+    pronto, st = indice_pronto()
+    linhas = st.indexed_row_count if st else 0
+    if pronto and linhas == len(DOCS):
+        break
+    assert time.time() - t0 < 2400, f"Sync não indexou os {len(DOCS)} documentos: {st}"
+    time.sleep(20)
+r = w.vector_search_indexes.query_index(index_name=IDX_KB, columns=["id", "titulo", "conteudo"],
+                                         query_text="quantos pontos para trocar o óleo de graça?", num_results=2)
+top = [(x[0], round(x[-1], 3)) for x in r.result.data_array]
+print("índice pronto:", IDX_KB, "| linhas:", linhas, "| teste:", top)
+assert top and top[0][0] == "faq-02", f"Consulta de controle não trouxe faq-02 primeiro: {top}"
+reg("06", "Índice Vector Search da base de conhecimento pronto e consultável", "PASSOU",
+    f"{IDX_KB} no endpoint {P['vs_endpoint']} ({ep.endpoint_type}), embeddings {P['vs_embedding_model']}, {linhas} docs; consulta de controle: {top}")
+
+# %% [markdown]
 # ## 8. Views de evidência (uso, custo e interações)
 #
 # * `vw_uso_piloto`: uma linha por requisição às services do piloto (`system.ai_gateway.usage`), com tags e fallback.

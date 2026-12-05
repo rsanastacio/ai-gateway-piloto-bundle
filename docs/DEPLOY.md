@@ -60,7 +60,8 @@ Confira a saída de cada célula (o status `SUCCESS` sozinho não basta):
 python3 -I tools/dump_run_cells.py <run_id> <profile>
 ```
 
-Esperado: `USE CATALOG` concedido, tags aplicadas, 6 casos de guardrail customizado corretos e views criadas.
+Esperado: `USE CATALOG` concedido, tags aplicadas, 6 casos de guardrail customizado corretos, índice Vector Search pronto
+(consulta de controle com `faq-02` em primeiro) e views criadas. Na primeira execução, o provisionamento do índice leva de 20 a 40 min.
 Se `webhook_url` foi informado, o setup imprime o `destination_id`: inclua em `alert_subscriptions` e faça o deploy de novo.
 
 ## 5. Anexe os guardrails (UI, Beta)
@@ -131,4 +132,5 @@ databricks bundle destroy -t ipiranga --profile <profile>
 databricks account budgets delete <budget_id> --profile <profile-conta>
 ```
 
+O `destroy` remove o endpoint Vector Search; o índice `idx_base_conhecimento` sai junto com o endpoint.
 Remova também o SP `sp-piloto-ai-gateway-app` e o secret scope `ai-gateway-piloto`, se não forem mais usados.

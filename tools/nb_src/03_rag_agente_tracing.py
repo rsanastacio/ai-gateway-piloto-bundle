@@ -1,8 +1,8 @@
 # %% [markdown]
 # # 03 · Rastreabilidade ponta a ponta de RAG e agentes (atividade 06)
 #
-# Um RAG mínimo (base de conhecimento em memória) e um agente com ferramenta, instrumentados com **MLflow Tracing**.
-# O LLM é chamado pelo AI Gateway; o trace mostra recuperação (`RETRIEVER`), ferramenta (`TOOL`) e cada chamada ao LLM.
+# RAG com **Vector Search** (índice `idx_base_conhecimento`, criado pelo setup) e um agente com ferramenta, instrumentados com **MLflow Tracing**.
+# O LLM é chamado pelo AI Gateway; o trace mostra a busca no índice (`RETRIEVER`, com scores), a ferramenta (`TOOL`) e cada chamada ao LLM.
 # O `teste_id` vai como request tag, então o trace do MLflow e a linha do gateway se cruzam.
 # docs: https://docs.databricks.com/aws/en/mlflow3/genai/tracing/
 
@@ -31,18 +31,16 @@ print("experimento:", EXPERIMENTO, "| teste_id:", TESTE_ID)
 # ## 1. RAG instrumentado
 
 # %%
-BASE = [
-    {"id": "faq-01", "texto": "O cartão de fidelidade acumula 1 ponto a cada R$ 1 em combustível. Pontos expiram em 12 meses."},
-    {"id": "faq-02", "texto": "A troca de óleo grátis vale para clientes com 500 pontos ou mais, uma vez por semestre."},
-    {"id": "faq-03", "texto": "O atendimento por chat funciona das 7h às 22h, todos os dias. Fora desse horário, use o e-mail."},
-    {"id": "faq-04", "texto": "Notas fiscais ficam disponíveis no aplicativo em até 24 horas após o abastecimento."},
-]
+IDX_KB = f"{FQ}.idx_base_conhecimento"  # criado pelo job de setup (seção 7b)
 
-@mlflow.trace(span_type=SpanType.RETRIEVER)
+@mlflow.trace(span_type=SpanType.RETRIEVER, attributes={"vector_search.index": IDX_KB, "vector_search.endpoint": P["vs_endpoint"],
+                                                        "vector_search.embedding_model": P["vs_embedding_model"]})
 def recuperar(pergunta: str, k: int = 2) -> list[Document]:
-    termos = {t.strip("?.,!").lower() for t in pergunta.split() if len(t) > 3}
-    pont = sorted(BASE, key=lambda d: -sum(t in d["texto"].lower() for t in termos))
-    return [Document(page_content=d["texto"], metadata={"doc_uri": d["id"]}) for d in pont[:k]]
+    """Busca semântica no índice Vector Search; o span mostra índice, consulta, chunks e scores."""
+    r = w.vector_search_indexes.query_index(index_name=IDX_KB, columns=["id", "titulo", "conteudo"],
+                                             query_text=pergunta, num_results=k)
+    return [Document(page_content=row[2], metadata={"doc_uri": row[0], "titulo": row[1], "score": round(row[-1], 4)})
+            for row in r.result.data_array]
 
 @mlflow.trace(span_type=SpanType.CHAIN)
 def rag(pergunta: str) -> str:
@@ -58,32 +56,81 @@ trace_rag = mlflow.get_last_active_trace_id()
 print(resp_rag, "\ntrace:", trace_rag)
 
 # %% [markdown]
-# ## 2. Agente com ferramenta (etapas intermediárias)
+# ## 2. Agente com ferramentas MCP + Vector Search
+#
+# As ferramentas vêm de dois servidores MCP, descobertas em tempo de execução (`tools/list`):
+#
+# | Servidor MCP | Rota | Uso |
+# |---|---|---|
+# | `system.ai.dbsql` | `/ai-gateway/mcp-services/system.ai.dbsql` (MCP service do Unity Gateway) | `execute_sql` em `tb_pedidos` |
+# | Vector Search do schema | `/api/2.0/mcp/vector-search/<catalog>/<schema>` (MCP gerenciado, o mesmo que o `ug` registra) | busca no índice `idx_base_conhecimento` |
+#
+# Registrar o índice como MCP service em `/ai-gateway/mcp-services/` exige uma UC connection (`CREATE CONNECTION`).
+# As duas rotas usam a identidade do usuário: grants do UC no índice e nas tabelas valem nas chamadas.
+# No trace, cada chamada é um span `TOOL` com servidor, ferramenta, argumentos e resultado.
 
 # %%
-@mlflow.trace(span_type=SpanType.TOOL)
-def consultar_status_pedido(numero_pedido: str) -> dict:
-    return {"numero_pedido": numero_pedido, "status": "em rota de entrega", "previsao": "amanhã até 18h"}
+import requests
+MCP_DBSQL = "system.ai.dbsql"
 
-FERRAMENTAS = [{"type": "function", "function": {
-    "name": "consultar_status_pedido", "description": "Consulta o status de um pedido pelo número.",
-    "parameters": {"type": "object", "properties": {"numero_pedido": {"type": "string"}}, "required": ["numero_pedido"]}}}]
+class ClienteMCP:
+    """Cliente JSON-RPC mínimo (sem sessão) para um servidor MCP do workspace."""
+    def __init__(self, gateway: Gateway, nome: str, path: str):
+        self.gw, self.nome, self.url, self.rid = gateway, nome, f"{gateway.host}{path}", 0
+
+    def chamar(self, metodo: str, params: dict | None = None) -> dict:
+        self.rid += 1
+        h = self.gw._headers({"teste_id": TESTE_ID})
+        h["Accept"] = "application/json, text/event-stream"
+        r = requests.post(self.url, headers=h, timeout=180,
+                          json={"jsonrpc": "2.0", "id": self.rid, "method": metodo, **({"params": params} if params else {})})
+        r.raise_for_status()
+        corpo = r.json()
+        if "error" in corpo:
+            raise RuntimeError(f"MCP {self.nome} {metodo}: {corpo['error']}")
+        return corpo["result"]
+
+servidores = [ClienteMCP(gw, MCP_DBSQL, f"/ai-gateway/mcp-services/{MCP_DBSQL}"),
+              ClienteMCP(gw, f"vector-search:{FQ}", f"/api/2.0/mcp/vector-search/{CAT}/{SCH}")]
+DONO, FERRAMENTAS = {}, []
+for srv in servidores:
+    srv.chamar("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "piloto-agente", "version": "1"}})
+    for t in srv.chamar("tools/list")["tools"]:
+        DONO[t["name"]] = srv
+        # O inputSchema do MCP vira o JSON Schema de function calling: o modelo vê as ferramentas dos servidores.
+        FERRAMENTAS.append({"type": "function", "function": {"name": t["name"], "description": t.get("description", "")[:1000],
+                                                             "parameters": t.get("inputSchema", {"type": "object", "properties": {}})}})
+FERR_VS = next(n for n, srv in DONO.items() if srv.nome.startswith("vector-search:") and "idx_base_conhecimento" in n)
+print({n: srv.nome for n, srv in DONO.items()})
+
+@mlflow.trace(span_type=SpanType.TOOL)
+def ferramenta_mcp(nome: str, argumentos: dict) -> str:
+    """Executa a ferramenta no servidor MCP que a expôs; o span guarda servidor, URL, argumentos e resultado."""
+    srv = DONO[nome]
+    mlflow.get_current_active_span().set_attributes({"mcp.server": srv.nome, "mcp.url": srv.url, "mcp.tool": nome})
+    res = srv.chamar("tools/call", {"name": nome, "arguments": argumentos})
+    return "\n".join(c.get("text", "") for c in res.get("content", []))[:6000]
+
+SISTEMA = f"""Você é o assistente de atendimento. Use SOMENTE as ferramentas para buscar informação; responda em português.
+- Dúvidas sobre programa de fidelidade, horários, pagamento, nota fiscal e serviços: use a ferramenta {FERR_VS} (busca semântica na base de conhecimento) e cite o id do documento.
+- Status de pedido: use execute_sql com SELECT numero_pedido, status, previsao_entrega FROM {FQ}.tb_pedidos WHERE numero_pedido = '<numero>'.
+  Se execute_sql devolver statement_id pendente, use poll_sql_result."""
 
 @mlflow.trace(span_type=SpanType.AGENT)
 def agente(pergunta: str) -> str:
-    msgs = [{"role": "user", "content": pergunta}]
-    for _ in range(3):
-        r = llm.chat.completions.create(model=MODELO, max_tokens=300, messages=msgs, tools=FERRAMENTAS)
+    msgs = [{"role": "system", "content": SISTEMA}, {"role": "user", "content": pergunta}]
+    for _ in range(6):
+        r = llm.chat.completions.create(model=MODELO, max_tokens=500, messages=msgs, tools=FERRAMENTAS)
         m = r.choices[0].message
         if not m.tool_calls:
             return m.content
         msgs.append(m.model_dump(exclude_none=True))
         for tc in m.tool_calls:
-            saida = consultar_status_pedido(**json.loads(tc.function.arguments))
-            msgs.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps(saida, ensure_ascii=False)})
-    return m.content or ""
+            saida = ferramenta_mcp(tc.function.name, json.loads(tc.function.arguments or "{}"))
+            msgs.append({"role": "tool", "tool_call_id": tc.id, "content": saida})
+    raise RuntimeError("O agente não concluiu em 6 voltas")
 
-resp_ag = agente("Onde está o meu pedido 98765?")
+resp_ag = agente("Onde está o meu pedido 98765? E quantos pontos preciso para ganhar a troca de óleo?")
 trace_ag = mlflow.get_last_active_trace_id()
 print(resp_ag, "\ntrace:", trace_ag)
 
@@ -105,10 +152,15 @@ tipos_rag = {t for _, t in sp_rag}
 tipos_ag = {t for _, t in sp_ag}
 assert "RETRIEVER" in tipos_rag and "CHAT_MODEL" in tipos_rag, tipos_rag
 assert "TOOL" in tipos_ag and "AGENT" in tipos_ag, tipos_ag
-reg("06", "Trace de RAG com documentos recuperados e chamada ao LLM via gateway", "PASSOU",
-    f"experimento={EXPERIMENTO} trace={trace_rag} spans={sp_rag} docs={[d.get('metadata', {}).get('doc_uri') if isinstance(d, dict) else d for d in docs_rec]}")
-reg("06", "Trace de agente com etapas intermediárias (LLM → ferramenta → LLM)", "PASSOU",
-    f"trace={trace_ag} spans={sp_ag} teste_id={TESTE_ID}")
+sqls = [json.dumps(s_.inputs, ensure_ascii=False) for s_ in t_ag.data.spans if str(s_.span_type) == "TOOL"]
+print("chamadas MCP do agente:", sqls)
+assert any(FERR_VS in q for q in sqls), "O agente não consultou o Vector Search pelo MCP"
+assert any("tb_pedidos" in q for q in sqls), "O agente não consultou os pedidos pelo MCP (system.ai.dbsql)"
+assert all("score" in (d.get("metadata") or {}) for d in docs_rec), f"O retriever não veio do Vector Search: {docs_rec}"
+reg("06", "Trace de RAG com documentos recuperados do Vector Search e chamada ao LLM via gateway", "PASSOU",
+    f"experimento={EXPERIMENTO} trace={trace_rag} spans={sp_rag} índice={IDX_KB} docs={[(d['metadata']['doc_uri'], d['metadata']['score']) for d in docs_rec]}")
+reg("06", "Agente com ferramentas MCP (system.ai.dbsql pelo gateway + Vector Search MCP) consultando base e pedidos", "PASSOU",
+    f"trace={trace_ag} spans={sp_ag} ferramentas={ {n: s_.nome for n, s_ in DONO.items()} } chamadas={sqls}"[:3900])
 
 # %% [markdown]
 # ## 4. Cruzamento trace MLflow × registro do gateway

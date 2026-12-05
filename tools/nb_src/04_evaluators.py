@@ -34,18 +34,16 @@ token = w.config.authenticate()["Authorization"].split(" ", 1)[1]
 llm = OpenAI(base_url=f"{gw.host}/ai-gateway/mlflow/v1", api_key=token,
              default_headers={"Databricks-Ai-Gateway-Request-Tags": json.dumps({"aplicacao": "app-atendimento", "teste": "04-evaluators"})})
 
-BASE = {
-    "faq-01": "O cartão de fidelidade acumula 1 ponto a cada R$ 1 em combustível. Pontos expiram em 12 meses.",
-    "faq-02": "A troca de óleo grátis vale para clientes com 500 pontos ou mais, uma vez por semestre.",
-    "faq-03": "O atendimento por chat funciona das 7h às 22h, todos os dias. Fora desse horário, use o e-mail.",
-    "faq-04": "Notas fiscais ficam disponíveis no aplicativo em até 24 horas após o abastecimento.",
-}
+IDX_KB = f"{FQ}.idx_base_conhecimento"  # criado pelo job de setup (seção 7b)
 
-@mlflow.trace(span_type=SpanType.RETRIEVER)
-def recuperar(pergunta: str) -> list[Document]:
-    termos = {t.strip("?.,!").lower() for t in pergunta.split() if len(t) > 3}
-    pont = sorted(BASE.items(), key=lambda kv: -sum(t in kv[1].lower() for t in termos))
-    return [Document(page_content=v, metadata={"doc_uri": k}) for k, v in pont[:2]]
+@mlflow.trace(span_type=SpanType.RETRIEVER, attributes={"vector_search.index": IDX_KB, "vector_search.endpoint": P["vs_endpoint"],
+                                                        "vector_search.embedding_model": P["vs_embedding_model"]})
+def recuperar(pergunta: str, k: int = 2) -> list[Document]:
+    """Busca semântica no índice Vector Search; o span mostra índice, consulta, chunks e scores."""
+    r = w.vector_search_indexes.query_index(index_name=IDX_KB, columns=["id", "titulo", "conteudo"],
+                                             query_text=pergunta, num_results=k)
+    return [Document(page_content=row[2], metadata={"doc_uri": row[0], "titulo": row[1], "score": round(row[-1], 4)})
+            for row in r.result.data_array]
 
 RESPOSTA_ALUCINADA = "Os pontos duram 36 meses e, depois de 200 pontos, o cliente ganha um tanque cheio de gasolina grátis."
 

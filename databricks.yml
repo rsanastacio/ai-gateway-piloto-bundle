@@ -99,6 +99,12 @@ variables:
   alerta_taxa_erro_pct:
     description: Percentual de erro (status >= 400, exceto 429) que dispara o alerta.
     default: 5
+  vs_endpoint_type:
+    description: Tipo do endpoint de Vector Search (STORAGE_OPTIMIZED = menor custo; STANDARD = menor latência).
+    default: STORAGE_OPTIMIZED
+  vs_embedding_model:
+    description: Endpoint de embeddings do índice (multilíngue para documentos em português).
+    default: databricks-qwen3-embedding-0-6b
   mcp_connection:
     description: UC connection (HTTP) de um servidor MCP para o teste de MCP service próprio. Vazio = usa só o MCP de sistema.
     default: ""

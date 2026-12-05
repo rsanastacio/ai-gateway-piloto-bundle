@@ -18,7 +18,7 @@ PARAMS = [
     "modelo_principal", "modelo_fallback", "modelo_nao_homologado", "grupo_consumidores", "grupo_admins_ia",
     "budget_tag_key", "budget_tag_value", "budget_limite_usd", "account_id",
     "azure_openai_base_url", "azure_openai_deployment", "anthropic_habilitado", "webhook_url", "trace_table",
-    "experimento", "mcp_connection",
+    "experimento", "mcp_connection", "vs_endpoint", "vs_embedding_model",
 ]
 
 COMUM = f'''# Parâmetros vêm dos parâmetros do job (bundle). Rodando à mão, preencha os widgets.
