@@ -590,8 +590,8 @@ footer { color: #6B7A82; font-size: 12.5px; text-align: center; padding: 20px; }
 </tr>
 <tr>
 <td>Vector Search como MCP</td>
-<td>O índice é exposto como ferramenta MCP em <code>/api/2.0/mcp/vector-search/&lt;catalog&gt;/&lt;schema&gt;</code> (mesmo endpoint que o <code>ug</code> registra). Registrá-lo em <code>/ai-gateway/mcp-services/</code> exige um MCP service sobre uma UC connection; no fevm faltou <code>CREATE CONNECTION</code> (<code>PERMISSION_DENIED</code>).</td>
-<td>Teste de <code>tools/list</code> e de <code>CREATE CONNECTION</code> em 04/12/2026</td>
+<td>O índice é exposto como ferramenta MCP em <code>/api/2.0/mcp/vector-search/&lt;catalog&gt;/&lt;schema&gt;</code> (mesmo endpoint que o <code>ug</code> registra) e respeita o grant do usuário no índice, mas essas chamadas <strong>não</strong> entram em <code>system.ai_gateway.usage</code> (sem uso, rate limit ou policy de MCP service). As chamadas ao <code>system.ai.dbsql</code> pela rota <code>/ai-gateway/mcp-services/</code> entram. Para governar o Vector Search pelo gateway, registre-o como MCP service sobre uma UC connection (exige <code>CREATE CONNECTION</code>, ausente no fevm: <code>PERMISSION_DENIED</code>).</td>
+<td>Agente do notebook 03 em 04/12/2026 23:51 UTC: 3 linhas MCP_SERVICE de system.ai.dbsql e nenhuma do Vector Search (uso entregue até 00:07 UTC)</td>
 </tr>
 <tr>
 <td>Request tags não valem para MCP</td>
