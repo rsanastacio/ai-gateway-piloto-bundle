@@ -27,19 +27,64 @@ para `system.ai.gpt-oss-120b`. Os dois são parametrizáveis.
 
 ## Início rápido
 
+Detalhes de cada etapa em [docs/DEPLOY.md](docs/DEPLOY.md); testes item a item em [docs/TESTES.md](docs/TESTES.md).
+
+### 1. Crie o profile da Databricks CLI
+
 ```bash
 databricks auth login --host https://adb-<workspace-id>.<n>.azuredatabricks.net --profile ipiranga
-git clone https://github.com/rsanastacio/ai-gateway-piloto-bundle.git && cd ai-gateway-piloto-bundle
-python3 -m venv .venv && .venv/bin/pip install databricks-bundles      # recursos Python da bundle
-scripts/00_prereqs.sh ipiranga ai-gateway-piloto                        # SP da aplicação + secret scope (imprime o app ID)
+databricks current-user me --profile ipiranga
+```
+
+### 2. Clone o repositório
+
+```bash
+git clone https://github.com/rsanastacio/ai-gateway-piloto-bundle.git
+cd ai-gateway-piloto-bundle
+```
+
+### 3. Crie o ambiente virtual
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install databricks-bundles
+```
+
+### 4. Crie o SP da aplicação e o secret scope
+
+```bash
+scripts/00_prereqs.sh ipiranga ai-gateway-piloto
+```
+
+A última linha da saída é o application ID do SP (`<app_id>`). Para criar comando a comando, veja o passo 3 do
+[DEPLOY.md](docs/DEPLOY.md).
+
+### 5. Valide e implante
+
+```bash
+databricks bundle validate --strict -t ipiranga --profile ipiranga --var sp_app_application_id=<app_id>
 databricks bundle deploy -t ipiranga --profile ipiranga --var sp_app_application_id=<app_id>
-databricks bundle run setup  -t ipiranga --profile ipiranga
+```
+
+Sem Vector Search, acrescente `--var vector_search_habilitado=false` aos dois comandos.
+
+### 6. Rode o setup
+
+```bash
+databricks bundle run setup -t ipiranga --profile ipiranga
+```
+
+### 7. Rode os testes
+
+```bash
 databricks bundle run testes -t ipiranga --profile ipiranga
 ```
 
-Sem Vector Search, acrescente `--var vector_search_habilitado=false` ao deploy. Criação do SP comando a comando,
-exemplo completo sem Vector Search, guardrails, budget e evidências: [docs/DEPLOY.md](docs/DEPLOY.md).
-Testes item a item: [docs/TESTES.md](docs/TESTES.md).
+### 8. Consolide as evidências (1 a 2 h depois)
+
+```bash
+databricks bundle run evidencias -t ipiranga --profile ipiranga
+```
 
 ## Estrutura
 
