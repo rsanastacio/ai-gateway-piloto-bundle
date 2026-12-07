@@ -3,7 +3,9 @@
 Confira antes os [pré-requisitos](PRE_REQUISITOS.md). Os comandos usam o target `ipiranga`; para um ambiente de
 validação, use `-t dev` e informe as variáveis por `--var` ou por `.databricks/bundle/dev/variable-overrides.json`.
 
-## 0. Crie os profiles da Databricks CLI
+## 0. Crie os profiles da Databricks CLI (opcional)
+
+Pule se já tiver profiles autenticados; use os nomes deles no lugar de `ipiranga` e `ipiranga-conta`.
 
 O login é OAuth no browser e grava o profile em `~/.databrickscfg`.
 

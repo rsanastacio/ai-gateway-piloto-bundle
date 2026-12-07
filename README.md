@@ -29,7 +29,9 @@ para `system.ai.gpt-oss-120b`. Os dois são parametrizáveis.
 
 Detalhes de cada etapa em [docs/DEPLOY.md](docs/DEPLOY.md); testes item a item em [docs/TESTES.md](docs/TESTES.md).
 
-### 1. Crie o profile da Databricks CLI
+### 1. Crie o profile da Databricks CLI (opcional)
+
+Pule se já tiver um profile autenticado no workspace; use o nome dele no lugar de `ipiranga` nos comandos abaixo.
 
 ```bash
 databricks auth login --host https://adb-<workspace-id>.<n>.azuredatabricks.net --profile ipiranga
