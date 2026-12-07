@@ -26,7 +26,8 @@ for s in itens:
 sistema = api(w, "GET", "/api/2.1/unity-catalog/model-services", query={"parent": "schemas/system.ai"})
 nomes_sistema = sorted(x["name"].split("/")[-1] for x in sistema.get("model_services", []))
 print(f"\n{len(nomes_sistema)} modelos em system.ai:", nomes_sistema)
-assert len(itens) >= 5, f"Esperava as 5 model services do piloto, achei {len(itens)}"
+esperadas = 5 if EXT_SIM else 4  # piloto_failover só existe com provider_externo_simulado=true
+assert len(itens) >= esperadas, f"Esperava {esperadas} model services do piloto, achei {len(itens)}"
 reg("01", "Catálogo de model services governadas", "PASSOU",
     f"{len(itens)} services no piloto ({FQ}); {len(nomes_sistema)} modelos de sistema disponíveis")
 

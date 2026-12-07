@@ -45,7 +45,7 @@ ATIVIDADES = [
      "Task `rastreabilidade`: chamada simples + function calling com `teste_id`; job `evidencias` reconfere após a entrega (até 1 h).", AC),
     ("06", "Observabilidade", "Rastreabilidade ponta a ponta de RAG e agentes",
      "MLflow Tracing + Vector Search (índice delta sync) + MCP (system.ai.dbsql pelo gateway e MCP de Vector Search)",
-     "`00_setup` cria `tb_base_conhecimento` e o índice `idx_base_conhecimento` (endpoint `piloto-ai-gateway-vs`, STORAGE_OPTIMIZED, embeddings `databricks-qwen3-embedding-0-6b`). `03_rag_agente_tracing`: RAG com span `RETRIEVER` (índice, documentos e scores) e agente cujas ferramentas vêm de `tools/list` em dois servidores MCP; LLM pelo gateway.",
+     "`00_setup` cria `tb_base_conhecimento` e, com `vector_search_habilitado=true`, o índice `idx_base_conhecimento` (endpoint `piloto-ai-gateway-vs`, STORAGE_OPTIMIZED, embeddings `databricks-qwen3-embedding-0-6b`); com `false`, a busca é por palavra-chave e não há endpoint. `03_rag_agente_tracing`: RAG com span `RETRIEVER` (índice, documentos e scores) e agente cujas ferramentas vêm de `tools/list` em dois servidores MCP; LLM pelo gateway.",
      "Experimento MLflow: no trace do RAG, span `recuperar` com `vector_search.index` e score por documento; no trace do agente, spans `TOOL` com `mcp.server`, a busca no índice e a SQL em `tb_pedidos`.", AD),
     ("07", "Observabilidade", "Evaluators de qualidade, groundedness, alucinação e relevância",
      "MLflow GenAI `evaluate()` com juízes gerenciados",
@@ -97,7 +97,7 @@ ATIVIDADES = [
      "Task `rate_limit`: sequência `[200,200,200,429,…]` e outro usuário com 200.", AN),
     ("19", "Escalabilidade", "Roteamento, fallback e resiliência",
      "Routing destinations (split de tráfego) e fallback destinations",
-     "`piloto_failover`: primário simulado (HTTP 503) → fallback; `piloto_roteamento`: troca de destino via API (A → B → 50/50) e restauração.",
+     "`piloto_atendimento`: fallback entre modelos hospedados pela Databricks. Com `provider_externo_simulado=true`, `piloto_failover` (primário externo simulado, HTTP 503) força o fallback. `piloto_roteamento`: troca de destino via API (A → B → 50/50) e restauração.",
      "Task `roteamento_fallback` e `routing_information.attempts` (`primario_indisponivel:502 → fallback_homologado:200`).", AN),
     ("20", "Escalabilidade", "Impacto na latência, performance e disponibilidade",
      "Medição cliente + `latency_ms` / `time_to_first_byte_ms` do gateway",
@@ -264,8 +264,7 @@ def resumo(linhas, atividade=None):
 def main(fq, wh, profile, target="dev"):
     links = links_ambiente(profile, target, fq)
     linhas = consultar(fq, wh, profile, f"""
-      SELECT atividade, teste, max_by(resultado, executado_em) AS resultado, max(executado_em) AS ultima,
-             max_by(evidencia, executado_em) AS evidencia
+      SELECT atividade, teste, coalesce(max_by(CASE WHEN resultado <> 'NAO_VALIDADO' THEN resultado END, CASE WHEN resultado <> 'NAO_VALIDADO' THEN executado_em END), max_by(resultado, executado_em)) AS resultado, coalesce(max(CASE WHEN resultado <> 'NAO_VALIDADO' THEN executado_em END), max(executado_em)) AS ultima, coalesce(max_by(CASE WHEN resultado <> 'NAO_VALIDADO' THEN evidencia END, CASE WHEN resultado <> 'NAO_VALIDADO' THEN executado_em END), max_by(evidencia, executado_em)) AS evidencia
       FROM {fq}.tb_resultados_testes GROUP BY atividade, teste ORDER BY atividade, teste""")
     por_ativ = {}
     for l in linhas:
@@ -273,15 +272,17 @@ def main(fq, wh, profile, target="dev"):
 
     md = []
     md.append("# Piloto Databricks AI Gateway — matriz de requisitos e implementação\n")
+    md.append("**Escopo de modelos.** Só modelos hospedados pela Databricks (`system.ai`); testes que dependem de provider externo são parametrizados e desligados por padrão (`provider_externo_simulado`, `azure_openai_*`, `anthropic_habilitado`).\n")
     md.append(f"Referência: *Plano de Avaliação Técnica — Piloto Databricks AI Gateway* (Ipiranga / Escritório de IA, dez/2026). "
               f"Bundle `ai-gateway-piloto`. Resultados do ambiente de validação `{profile}` em {date.today():%d/%m/%Y}.\n")
     md.append("**Como ler.** Para cada atividade: a feature do Databricks, como a bundle implementa, como validar e o resultado "
               "obtido no ambiente de validação. *Classificação* usa a escala do plano. *Resultado* conta as verificações gravadas em "
-              "`tb_resultados_testes`: NÃO VALIDADO significa pré-requisito ausente no ambiente de validação (motivo no anexo), não falha do produto.\n")
+              "`tb_resultados_testes` (último resultado conclusivo de cada verificação): NÃO VALIDADO significa que a verificação nunca teve resultado conclusivo, por pré-requisito ausente no ambiente de validação (motivo no anexo), e não falha do produto.\n")
     md.append("## Componentes da bundle\n")
     md.append("| Componente | Onde | Função |\n|---|---|---|")
     for c in [
-        ("5 model services + provider simulado", "`resources/gateway.yml`", "Atendimento e backoffice (homologados), failover, roteamento e modelo não homologado"),
+        ("4 model services (modelos hospedados pela Databricks)", "`resources/gateway.yml`", "Atendimento e backoffice (homologados), roteamento e modelo não homologado"),
+        ("Recursos opcionais (flags)", "`resources_py/__init__.py`", "Endpoint Vector Search (`vector_search_habilitado`) e provider externo simulado + `piloto_failover` (`provider_externo_simulado`, padrão false)"),
         ("Job `setup`", "`notebooks/00_setup.ipynb`", "Tags, `USE CATALOG`, guardrails customizados, providers externos, destino Teams/webhook, budget e views"),
         ("Job `testes` (11 tasks)", "`notebooks/01..12`", "Um notebook por grupo de atividades; cada verificação grava PASSOU / FALHOU / NAO_VALIDADO"),
         ("Job `teste_budget`", "`notebooks/06_budget.ipynb`", "Consumo com o SP até o bloqueio do budget (isolado: bloqueia só o SP)"),

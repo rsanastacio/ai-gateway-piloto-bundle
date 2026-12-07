@@ -113,9 +113,12 @@ else:
 # %%
 spark.sql(f"""
 CREATE OR REPLACE TABLE {FQ}.tb_matriz_evidencias
-COMMENT 'Último resultado de cada verificação do piloto (insumo das atividades 23 e 24).' AS
-SELECT atividade, teste, max_by(resultado, executado_em) AS resultado, max(executado_em) AS ultima_execucao,
-       max_by(evidencia, executado_em) AS evidencia
+COMMENT 'Último resultado conclusivo de cada verificação do piloto (insumo das atividades 23 e 24).' AS
+SELECT atividade, teste,
+       -- último resultado conclusivo (PASSOU/FALHOU); NAO_VALIDADO só se nunca houve conclusivo
+       coalesce(max_by(CASE WHEN resultado <> 'NAO_VALIDADO' THEN resultado END, CASE WHEN resultado <> 'NAO_VALIDADO' THEN executado_em END), max_by(resultado, executado_em)) AS resultado,
+       coalesce(max(CASE WHEN resultado <> 'NAO_VALIDADO' THEN executado_em END), max(executado_em)) AS ultima_execucao,
+       coalesce(max_by(CASE WHEN resultado <> 'NAO_VALIDADO' THEN evidencia END, CASE WHEN resultado <> 'NAO_VALIDADO' THEN executado_em END), max_by(evidencia, executado_em)) AS evidencia
 FROM {R} GROUP BY atividade, teste""")
 m = spark.sql(f"SELECT * FROM {FQ}.tb_matriz_evidencias ORDER BY atividade, teste")
 display(m)

@@ -47,8 +47,8 @@ FROM vw_custo_piloto
 WHERE hora >= date_sub(current_date(), 30)
 """),
     "ds_testes": ("Matriz de evidências", """
-SELECT atividade, teste, max_by(resultado, executado_em) AS resultado, max(executado_em) AS ultima_execucao,
-       max_by(evidencia, executado_em) AS evidencia, 1 AS verificacoes
+SELECT atividade, teste, coalesce(max_by(CASE WHEN resultado <> 'NAO_VALIDADO' THEN resultado END, CASE WHEN resultado <> 'NAO_VALIDADO' THEN executado_em END), max_by(resultado, executado_em)) AS resultado,
+       coalesce(max(CASE WHEN resultado <> 'NAO_VALIDADO' THEN executado_em END), max(executado_em)) AS ultima_execucao, coalesce(max_by(CASE WHEN resultado <> 'NAO_VALIDADO' THEN evidencia END, CASE WHEN resultado <> 'NAO_VALIDADO' THEN executado_em END), max_by(evidencia, executado_em)) AS evidencia, 1 AS verificacoes
 FROM tb_resultados_testes
 GROUP BY atividade, teste
 ORDER BY atividade, teste

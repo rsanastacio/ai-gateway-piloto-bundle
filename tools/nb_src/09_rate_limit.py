@@ -19,6 +19,7 @@ cfg = api(w, "GET", f"/api/2.1/unity-catalog/model-services/{SVC['backoffice']}"
 print(json.dumps(cfg, indent=1))
 limite_sp = next(int(r["requests"]) for r in cfg if r["key"] == "RATE_LIMIT_KEY_SERVICE_PRINCIPAL")
 sp = Gateway(cliente_sp(dbutils, P["secret_scope"], w.config.host))
+parar_se_sp_bloqueado(sp, "18", "Rate limit por SP (3 req/min) devolve 429 ao exceder")
 
 # %%
 time.sleep(61)  # janela limpa: o contador renova por minuto

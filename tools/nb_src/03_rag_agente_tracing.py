@@ -31,16 +31,30 @@ print("experimento:", EXPERIMENTO, "| teste_id:", TESTE_ID)
 # ## 1. RAG instrumentado
 
 # %%
-IDX_KB = f"{FQ}.idx_base_conhecimento"  # criado pelo job de setup (seção 7b)
+IDX_KB = f"{FQ}.idx_base_conhecimento"  # criado pelo job de setup (seção 7b) quando vector_search_habilitado=true
 
-@mlflow.trace(span_type=SpanType.RETRIEVER, attributes={"vector_search.index": IDX_KB, "vector_search.endpoint": P["vs_endpoint"],
-                                                        "vector_search.embedding_model": P["vs_embedding_model"]})
-def recuperar(pergunta: str, k: int = 2) -> list[Document]:
-    """Busca semântica no índice Vector Search; o span mostra índice, consulta, chunks e scores."""
-    r = w.vector_search_indexes.query_index(index_name=IDX_KB, columns=["id", "titulo", "conteudo"],
-                                             query_text=pergunta, num_results=k)
-    return [Document(page_content=row[2], metadata={"doc_uri": row[0], "titulo": row[1], "score": round(row[-1], 4)})
-            for row in r.result.data_array]
+if VS_ON:
+    @mlflow.trace(span_type=SpanType.RETRIEVER, attributes={"retriever": "vector_search", "vector_search.index": IDX_KB,
+                                                            "vector_search.endpoint": P["vs_endpoint"],
+                                                            "vector_search.embedding_model": P["vs_embedding_model"]})
+    def recuperar(pergunta: str, k: int = 2) -> list[Document]:
+        """Busca semântica no índice Vector Search; o span mostra índice, consulta, chunks e scores."""
+        r = w.vector_search_indexes.query_index(index_name=IDX_KB, columns=["id", "titulo", "conteudo"],
+                                                 query_text=pergunta, num_results=k)
+        return [Document(page_content=row[2], metadata={"doc_uri": row[0], "titulo": row[1], "score": round(row[-1], 4)})
+                for row in r.result.data_array]
+else:
+    BASE_KB = [r.asDict() for r in spark.table(f"{FQ}.tb_base_conhecimento").collect()]
+
+    @mlflow.trace(span_type=SpanType.RETRIEVER, attributes={"retriever": "palavra-chave (vector_search_habilitado=false)",
+                                                            "tabela": f"{FQ}.tb_base_conhecimento"})
+    def recuperar(pergunta: str, k: int = 2) -> list[Document]:
+        """Sem Vector Search: pontua documentos pela quantidade de termos da pergunta."""
+        termos = {t.strip("?.,!").lower() for t in pergunta.split() if len(t) > 3}
+        pont = sorted(((sum(t in d["conteudo"].lower() for t in termos), d) for d in BASE_KB), key=lambda x: -x[0])
+        return [Document(page_content=d["conteudo"], metadata={"doc_uri": d["id"], "titulo": d["titulo"], "score": float(n)})
+                for n, d in pont[:k]]
+print("retriever:", "Vector Search" if VS_ON else "palavra-chave")
 
 @mlflow.trace(span_type=SpanType.CHAIN)
 def rag(pergunta: str) -> str:
@@ -90,8 +104,9 @@ class ClienteMCP:
             raise RuntimeError(f"MCP {self.nome} {metodo}: {corpo['error']}")
         return corpo["result"]
 
-servidores = [ClienteMCP(gw, MCP_DBSQL, f"/ai-gateway/mcp-services/{MCP_DBSQL}"),
-              ClienteMCP(gw, f"vector-search:{FQ}", f"/api/2.0/mcp/vector-search/{CAT}/{SCH}")]
+servidores = [ClienteMCP(gw, MCP_DBSQL, f"/ai-gateway/mcp-services/{MCP_DBSQL}")]
+if VS_ON:
+    servidores.append(ClienteMCP(gw, f"vector-search:{FQ}", f"/api/2.0/mcp/vector-search/{CAT}/{SCH}"))
 DONO, FERRAMENTAS = {}, []
 for srv in servidores:
     srv.chamar("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "piloto-agente", "version": "1"}})
@@ -100,7 +115,7 @@ for srv in servidores:
         # O inputSchema do MCP vira o JSON Schema de function calling: o modelo vê as ferramentas dos servidores.
         FERRAMENTAS.append({"type": "function", "function": {"name": t["name"], "description": t.get("description", "")[:1000],
                                                              "parameters": t.get("inputSchema", {"type": "object", "properties": {}})}})
-FERR_VS = next(n for n, srv in DONO.items() if srv.nome.startswith("vector-search:") and "idx_base_conhecimento" in n)
+FERR_VS = next((n for n, srv in DONO.items() if srv.nome.startswith("vector-search:") and "idx_base_conhecimento" in n), None)
 print({n: srv.nome for n, srv in DONO.items()})
 
 @mlflow.trace(span_type=SpanType.TOOL)
@@ -111,8 +126,10 @@ def ferramenta_mcp(nome: str, argumentos: dict) -> str:
     res = srv.chamar("tools/call", {"name": nome, "arguments": argumentos})
     return "\n".join(c.get("text", "") for c in res.get("content", []))[:6000]
 
+COMO_BUSCAR = (f"use a ferramenta {FERR_VS} (busca semântica na base de conhecimento)" if FERR_VS else
+               f"use execute_sql com SELECT id, titulo, conteudo FROM {FQ}.tb_base_conhecimento WHERE conteudo ILIKE '%<termo>%'")
 SISTEMA = f"""Você é o assistente de atendimento. Use SOMENTE as ferramentas para buscar informação; responda em português.
-- Dúvidas sobre programa de fidelidade, horários, pagamento, nota fiscal e serviços: use a ferramenta {FERR_VS} (busca semântica na base de conhecimento) e cite o id do documento.
+- Dúvidas sobre programa de fidelidade, horários, pagamento, nota fiscal e serviços: {COMO_BUSCAR} e cite o id do documento.
 - Status de pedido: use execute_sql com SELECT numero_pedido, status, previsao_entrega FROM {FQ}.tb_pedidos WHERE numero_pedido = '<numero>'.
   Se execute_sql devolver statement_id pendente, use poll_sql_result."""
 
@@ -154,12 +171,15 @@ assert "RETRIEVER" in tipos_rag and "CHAT_MODEL" in tipos_rag, tipos_rag
 assert "TOOL" in tipos_ag and "AGENT" in tipos_ag, tipos_ag
 sqls = [json.dumps(s_.inputs, ensure_ascii=False) for s_ in t_ag.data.spans if str(s_.span_type) == "TOOL"]
 print("chamadas MCP do agente:", sqls)
-assert any(FERR_VS in q for q in sqls), "O agente não consultou o Vector Search pelo MCP"
+busca = FERR_VS or "tb_base_conhecimento"
+assert any(busca in q for q in sqls), f"O agente não consultou a base de conhecimento ({busca}) pelo MCP"
 assert any("tb_pedidos" in q for q in sqls), "O agente não consultou os pedidos pelo MCP (system.ai.dbsql)"
-assert all("score" in (d.get("metadata") or {}) for d in docs_rec), f"O retriever não veio do Vector Search: {docs_rec}"
-reg("06", "Trace de RAG com documentos recuperados do Vector Search e chamada ao LLM via gateway", "PASSOU",
+assert all("score" in (d.get("metadata") or {}) for d in docs_rec), f"O retriever não devolveu score: {docs_rec}"
+reg("06", "Trace de RAG com documentos recuperados do Vector Search e chamada ao LLM via gateway" if VS_ON
+    else "Trace de RAG com documentos recuperados (palavra-chave, sem Vector Search) e chamada ao LLM via gateway", "PASSOU",
     f"experimento={EXPERIMENTO} trace={trace_rag} spans={sp_rag} índice={IDX_KB} docs={[(d['metadata']['doc_uri'], d['metadata']['score']) for d in docs_rec]}")
-reg("06", "Agente com ferramentas MCP (system.ai.dbsql pelo gateway + Vector Search MCP) consultando base e pedidos", "PASSOU",
+reg("06", "Agente com ferramentas MCP (system.ai.dbsql pelo gateway + Vector Search MCP) consultando base e pedidos" if VS_ON
+    else "Agente com ferramentas MCP (system.ai.dbsql pelo gateway) consultando base e pedidos, sem Vector Search", "PASSOU",
     f"trace={trace_ag} spans={sp_ag} ferramentas={ {n: s_.nome for n, s_ in DONO.items()} } chamadas={sqls}"[:3900])
 
 # %% [markdown]

@@ -14,11 +14,11 @@ Piloto Databricks AI Gateway*: centralização, observabilidade, FinOps, alertas
 | Recurso | Arquivo | Para quê |
 |---|---|---|
 | Schema `ai_gateway_piloto` | `resources/gateway.yml` | Model services, inference tables, views e funções do piloto |
-| 5 model services | `resources/gateway.yml` | `piloto_atendimento` e `piloto_backoffice` (homologadas), `piloto_failover`, `piloto_roteamento`, `piloto_nao_homologado` |
-| Provider simulado (HTTP 503) | `resources/gateway.yml` | Força o fallback sem depender de falha real |
+| 4 model services (só modelos hospedados pela Databricks) | `resources/gateway.yml` | `piloto_atendimento` e `piloto_backoffice` (homologadas), `piloto_roteamento`, `piloto_nao_homologado` |
+| Provider externo simulado (HTTP 503) + `piloto_failover`, opcional | `resources_py/__init__.py` (flag `provider_externo_simulado`, padrão `false`) | Força o fallback sem depender de falha real |
 | Jobs `setup`, `testes`, `teste_budget`, `evidencias` | `resources/jobs.yml` | Configuração complementar e testes das atividades |
 | Experimento MLflow | `resources/jobs.yml` | Traces de RAG/agentes e avaliações de qualidade |
-| Endpoint Vector Search `piloto-ai-gateway-vs` (STORAGE_OPTIMIZED) | `resources/vector_search.yml` | Índice da base de conhecimento do RAG e do agente (o setup cria tabela e índice) |
+| Endpoint Vector Search `piloto-ai-gateway-vs` (STORAGE_OPTIMIZED), opcional | `resources_py/__init__.py` (flag `vector_search_habilitado`) | Índice da base de conhecimento do RAG e do agente (o setup cria tabela e índice) |
 | Dashboard e 7 alertas SQL | `resources/observabilidade.yml` | Observabilidade, FinOps, alertas e evidências |
 
 O modelo homologado padrão é `system.ai.databricks-claude-sonnet-4-6` (disponível no Azure Databricks), com fallback
@@ -27,19 +27,21 @@ para `system.ai.gpt-oss-120b`. Os dois são parametrizáveis.
 ## Início rápido
 
 ```bash
+uv venv .venv && uv pip install --python .venv/bin/python databricks-bundles   # recursos Python da bundle
 scripts/00_prereqs.sh <profile> ai-gateway-piloto            # SP da aplicação + secret scope
 databricks bundle deploy -t ipiranga --profile <profile> --var sp_app_application_id=<app_id>
 databricks bundle run setup  -t ipiranga --profile <profile>
 databricks bundle run testes -t ipiranga --profile <profile>
 ```
 
-Detalhes, guardrails (anexo na UI), budget e evidências: [docs/DEPLOY.md](docs/DEPLOY.md).
+Sem Vector Search: `--var vector_search_habilitado=false`. Detalhes, guardrails (anexo na UI), budget e evidências: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Estrutura
 
 | Pasta | Conteúdo |
 |---|---|
 | `resources/` | Recursos da bundle (gateway, jobs, dashboard e alertas) |
+| `resources_py/` | Recursos condicionais em Python (endpoint Vector Search) |
 | `notebooks/` | Notebooks `.ipynb` dos jobs (gerados; não edite à mão) |
 | `tools/nb_src/` | Fonte dos notebooks (formato percent). Gere com `python3 -I tools/build_notebooks.py` |
 | `src/piloto_gw/` | Cliente do gateway, chamadas REST e registro de evidências |

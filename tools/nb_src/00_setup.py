@@ -68,6 +68,8 @@ def aplicar_tag(nome, chave, valor):
     return "atualizada"
 
 for svc, tags in TAGS.items():
+    if svc == "failover" and not EXT_SIM:
+        continue  # service só existe com provider_externo_simulado=true
     for k, v in {**BASE, **tags}.items():
         print(f"{SVC[svc]:<70} {k}={v} ({aplicar_tag(SVC[svc], k, v)})")
 
@@ -77,7 +79,7 @@ chaves = {t["tag_key"]: t.get("tag_value") for t in lidas.get("tag_assignments",
 print(chaves)
 assert chaves.get(P["budget_tag_key"]) == P["budget_tag_value"], "Tag de escopo do budget não ficou na service"
 reg("09", "Tags de aplicação, área, centro de custo, ambiente e budget nas model services", "PASSOU",
-    f"{len(TAGS)} services tagueadas. Exemplo piloto_atendimento: {chaves}")
+    f"{len(TAGS) - (0 if EXT_SIM else 1)} services tagueadas. Exemplo piloto_atendimento: {chaves}")
 
 # %% [markdown]
 # ## 3. Guardrails customizados (política corporativa)
@@ -249,7 +251,13 @@ else:
 from databricks.sdk import AccountClient
 budget_id = None
 if not P["account_id"]:
-    reg("10", "Budget com bloqueio criado", "NAO_VALIDADO", "account_id vazio: budget não criado pelo setup (use scripts/01_budget.sh).")
+    # Budget criado fora do setup (scripts/01_budget.sh): vale a evidência do teste de bloqueio, se existir.
+    prova = spark.sql(f"""SELECT evidencia FROM {tabela_resultados(CAT, SCH)} WHERE atividade = '10'
+                          AND teste = 'Bloqueio ao atingir o budget' AND resultado = 'PASSOU' ORDER BY executado_em DESC LIMIT 1""").collect()
+    if prova:
+        reg("10", "Budget com bloqueio criado", "PASSOU", f"Criado por scripts/01_budget.sh; bloqueio comprovado: {prova[0].evidencia[:600]}")
+    else:
+        reg("10", "Budget com bloqueio criado", "NAO_VALIDADO", "account_id vazio: budget não criado pelo setup (use scripts/01_budget.sh).")
 else:
     host_conta = "https://accounts.azuredatabricks.net" if "azuredatabricks" in w.config.host else "https://accounts.cloud.databricks.com"
     a = AccountClient(host=host_conta, account_id=P["account_id"],
@@ -283,6 +291,7 @@ else:
 #
 # Tabela Delta com Change Data Feed → índice *delta sync* com embeddings gerenciados (`vs_embedding_model`) no
 # endpoint da bundle (`vs_endpoint`). O índice é recriado só se não existir; a base é regravada e o índice sincronizado.
+# Com `vector_search_habilitado=false`, só a base e `tb_pedidos` são criadas (sem endpoint nem índice).
 # docs: https://docs.databricks.com/aws/en/vector-search/create-vector-search
 
 # %%
@@ -311,56 +320,59 @@ PEDIDOS = [("98765", "em rota de entrega", "amanhã até 18h", "app"), ("12345",
 spark.createDataFrame(PEDIDOS, "numero_pedido string, status string, previsao_entrega string, canal string") \
     .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{FQ}.tb_pedidos")
 
-# O deploy cria o endpoint de forma assíncrona: espera ONLINE antes de criar o índice.
-t_ep = time.time()
-while True:
-    ep = w.vector_search_endpoints.get_endpoint(P["vs_endpoint"])
-    estado = ep.endpoint_status.state.value if ep.endpoint_status and ep.endpoint_status.state else None
-    if estado == "ONLINE":
-        break
-    assert time.time() - t_ep < 1800 and estado != "OFFLINE", f"Endpoint {P['vs_endpoint']} não ficou ONLINE: {ep.endpoint_status}"
-    time.sleep(30)
-print("endpoint:", ep.name, ep.endpoint_type, ep.endpoint_status.state if ep.endpoint_status else None)
-ok, _ = api_seguro(w, "GET", f"/api/2.0/vector-search/indexes/{IDX_KB}")
-if not ok:
-    w.vector_search_indexes.create_index(
-        name=IDX_KB, endpoint_name=P["vs_endpoint"], primary_key="id", index_type=VectorIndexType.DELTA_SYNC,
-        delta_sync_index_spec=DeltaSyncVectorIndexSpecRequest(
-            source_table=TAB_KB, pipeline_type=PipelineType.TRIGGERED, columns_to_sync=["id", "titulo", "conteudo"],
-            embedding_source_columns=[EmbeddingSourceColumn(name="conteudo", embedding_model_endpoint_name=P["vs_embedding_model"])]))
-    print("índice criado:", IDX_KB)
+if not VS_ON:
+    reg("06", "Índice Vector Search da base de conhecimento pronto e consultável", "NAO_VALIDADO",
+        "vector_search_habilitado=false: endpoint e índice não criados; RAG e agente usam busca por palavra-chave em tb_base_conhecimento.")
+else:
+    # O deploy cria o endpoint de forma assíncrona: espera ONLINE antes de criar o índice.
+    t_ep = time.time()
+    while True:
+        ep = w.vector_search_endpoints.get_endpoint(P["vs_endpoint"])
+        estado = ep.endpoint_status.state.value if ep.endpoint_status and ep.endpoint_status.state else None
+        if estado == "ONLINE":
+            break
+        assert time.time() - t_ep < 1800 and estado != "OFFLINE", f"Endpoint {P['vs_endpoint']} não ficou ONLINE: {ep.endpoint_status}"
+        time.sleep(30)
+    print("endpoint:", ep.name, ep.endpoint_type, ep.endpoint_status.state if ep.endpoint_status else None)
+    ok, _ = api_seguro(w, "GET", f"/api/2.0/vector-search/indexes/{IDX_KB}")
+    if not ok:
+        w.vector_search_indexes.create_index(
+            name=IDX_KB, endpoint_name=P["vs_endpoint"], primary_key="id", index_type=VectorIndexType.DELTA_SYNC,
+            delta_sync_index_spec=DeltaSyncVectorIndexSpecRequest(
+                source_table=TAB_KB, pipeline_type=PipelineType.TRIGGERED, columns_to_sync=["id", "titulo", "conteudo"],
+                embedding_source_columns=[EmbeddingSourceColumn(name="conteudo", embedding_model_endpoint_name=P["vs_embedding_model"])]))
+        print("índice criado:", IDX_KB)
 
-# %%
-def indice_pronto():
-    st = w.vector_search_indexes.get_index(IDX_KB).status
-    return bool(st and st.ready), st
+    def indice_pronto():
+        st = w.vector_search_indexes.get_index(IDX_KB).status
+        return bool(st and st.ready), st
 
-t0 = time.time()
-pronto, st = indice_pronto()
-while not pronto and time.time() - t0 < 1800:
+    t0 = time.time()
+    pronto, st = indice_pronto()
+    while not pronto and time.time() - t0 < 1800:
+        time.sleep(30)
+        pronto, st = indice_pronto()
+    assert pronto, f"Índice não ficou pronto em 30 min: {st}"
+    try:
+        w.vector_search_indexes.sync_index(IDX_KB)  # TRIGGERED: puxa a versão atual da base
+    except Exception as e:  # noqa: BLE001 - sync já em andamento é aceitável; outro erro re-sobe
+        if "already" not in str(e).lower() and "in progress" not in str(e).lower():
+            raise
     time.sleep(30)
-    pronto, st = indice_pronto()
-assert pronto, f"Índice não ficou pronto em 30 min: {st}"
-try:
-    w.vector_search_indexes.sync_index(IDX_KB)  # TRIGGERED: puxa a versão atual da base
-except Exception as e:  # noqa: BLE001 - sync já em andamento é aceitável; outro erro re-sobe
-    if "already" not in str(e).lower() and "in progress" not in str(e).lower():
-        raise
-time.sleep(30)
-while True:
-    pronto, st = indice_pronto()
-    linhas = st.indexed_row_count if st else 0
-    if pronto and linhas == len(DOCS):
-        break
-    assert time.time() - t0 < 2400, f"Sync não indexou os {len(DOCS)} documentos: {st}"
-    time.sleep(20)
-r = w.vector_search_indexes.query_index(index_name=IDX_KB, columns=["id", "titulo", "conteudo"],
-                                         query_text="quantos pontos para trocar o óleo de graça?", num_results=2)
-top = [(x[0], round(x[-1], 3)) for x in r.result.data_array]
-print("índice pronto:", IDX_KB, "| linhas:", linhas, "| teste:", top)
-assert top and top[0][0] == "faq-02", f"Consulta de controle não trouxe faq-02 primeiro: {top}"
-reg("06", "Índice Vector Search da base de conhecimento pronto e consultável", "PASSOU",
-    f"{IDX_KB} no endpoint {P['vs_endpoint']} ({ep.endpoint_type}), embeddings {P['vs_embedding_model']}, {linhas} docs; consulta de controle: {top}")
+    while True:
+        pronto, st = indice_pronto()
+        linhas = st.indexed_row_count if st else 0
+        if pronto and linhas == len(DOCS):
+            break
+        assert time.time() - t0 < 2400, f"Sync não indexou os {len(DOCS)} documentos: {st}"
+        time.sleep(20)
+    r = w.vector_search_indexes.query_index(index_name=IDX_KB, columns=["id", "titulo", "conteudo"],
+                                             query_text="quantos pontos para trocar o óleo de graça?", num_results=2)
+    top = [(x[0], round(x[-1], 3)) for x in r.result.data_array]
+    print("índice pronto:", IDX_KB, "| linhas:", linhas, "| teste:", top)
+    assert top and top[0][0] == "faq-02", f"Consulta de controle não trouxe faq-02 primeiro: {top}"
+    reg("06", "Índice Vector Search da base de conhecimento pronto e consultável", "PASSOU",
+        f"{IDX_KB} no endpoint {P['vs_endpoint']} ({ep.endpoint_type}), embeddings {P['vs_embedding_model']}, {linhas} docs; consulta de controle: {top}")
 
 # %% [markdown]
 # ## 8. Views de evidência (uso, custo e interações)

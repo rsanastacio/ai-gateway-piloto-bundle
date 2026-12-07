@@ -26,6 +26,37 @@ Variáveis frequentes (as demais estão descritas em `databricks.yml`):
 | `email_alertas` / `alert_subscriptions` | usuário do deploy | Destinatários dos alertas (e-mail e/ou `destination_id`) |
 | `webhook_url` | vazio | Workflow do Teams ou webhook genérico |
 
+### Modelos e providers externos
+
+Por padrão, só modelos hospedados pela Databricks (`system.ai`). Testes que precisam de provider externo ficam desligados:
+
+| Variável | Padrão | Com o valor ligado |
+|---|---|---|
+| `provider_externo_simulado` | `false` | Cria o provider custom que devolve 503 (`httpbin.org`) e `piloto_failover`, para forçar o fallback |
+| `azure_openai_base_url` + `azure_openai_deployment` | vazio | Provider Azure OpenAI e `piloto_azure_openai` (chave no secret scope) |
+| `anthropic_habilitado` | `false` | Provider Anthropic e `piloto_anthropic` (chave no secret scope) |
+
+Sem provider externo, o fallback forçado e o teste de credencial de provider ficam `NAO_VALIDADO` com o motivo;
+o fallback entre modelos Databricks da `piloto_atendimento` continua configurado e verificado.
+
+### Flag do Vector Search
+
+| `vector_search_habilitado` | O que o deploy faz |
+|---|---|
+| `true` (padrão) | Cria o endpoint `vs_endpoint_name` (`vs_endpoint_type`, padrão STORAGE_OPTIMIZED); o setup cria o índice; RAG e agente usam busca semântica |
+| `false` | Não cria o endpoint (sem custo de Vector Search); RAG e agente usam busca por palavra-chave em `tb_base_conhecimento`. Se o endpoint já existia, o deploy o remove junto com o índice |
+
+```bash
+databricks bundle deploy -t ipiranga --profile <profile> --var vector_search_habilitado=false
+```
+
+O endpoint é um recurso Python da bundle (`resources_py/`), porque YAML não tem condicional. O deploy precisa do
+`.venv` com `databricks-bundles`:
+
+```bash
+uv venv .venv && uv pip install --python .venv/bin/python databricks-bundles
+```
+
 ## 2. Crie o SP da aplicação e o secret scope
 
 ```bash

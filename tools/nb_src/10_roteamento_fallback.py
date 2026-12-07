@@ -1,7 +1,7 @@
 # %% [markdown]
 # # 10 · Roteamento, fallback e resiliência (atividade 19)
 #
-# * **Fallback**: `piloto_failover` tem como primário um provider simulado que sempre devolve 503. O gateway tenta o
+# * **Fallback**: com `provider_externo_simulado=true`, `piloto_failover` tem como primário um provider externo simulado que sempre devolve 503. O gateway tenta o
 #   primário e responde pelo fallback. Prova: `routing_information.attempts` (primário 5xx → fallback 200).
 # * **Roteamento sem alterar a aplicação**: a aplicação chama sempre `piloto_roteamento`. O teste troca o destino via API
 #   (modelo A → modelo B → split 50/50) e restaura a configuração original no fim.
@@ -20,13 +20,24 @@ URL = lambda s: f"/api/2.1/unity-catalog/model-services/{s}"
 # ## 1. Fallback com o primário indisponível
 
 # %%
-falhas = []
-for i in range(3):
-    r = gw.chat(SVC["failover"], "Responda só: fallback ok", max_tokens=10, tags={"teste_id": TESTE_ID, "fase": "fallback"})
-    print(r.resumo())
-    falhas.append(r.status)
-assert all(s == 200 for s in falhas), f"A service com primário indisponível deveria responder pelo fallback: {falhas}"
-reg("19", "Fallback responde com o primário indisponível (resposta imediata)", "PASSOU", f"status={falhas}")
+cfg_at = api(w, "GET", URL(SVC["atendimento"]))["config"]["routing"]
+fb_at = [d["pay_per_token_config"]["model"] for d in cfg_at.get("fallback", {}).get("destinations", [])]
+print("fallback configurado em piloto_atendimento:", fb_at)
+assert fb_at, "piloto_atendimento sem fallback configurado"
+reg("19", "Fallback configurado entre modelos hospedados pela Databricks (piloto_atendimento)", "PASSOU",
+    f"primário={[d['pay_per_token_config']['model'] for d in cfg_at['destinations']]} fallback={fb_at}")
+
+if not EXT_SIM:
+    reg("19", "Fallback responde com o primário indisponível (resposta imediata)", "NAO_VALIDADO",
+        "provider_externo_simulado=false: sem provider externo para simular indisponibilidade (o fallback só dispara em 429/5xx do upstream).")
+else:
+    falhas = []
+    for i in range(3):
+        r = gw.chat(SVC["failover"], "Responda só: fallback ok", max_tokens=10, tags={"teste_id": TESTE_ID, "fase": "fallback"})
+        print(r.resumo())
+        falhas.append(r.status)
+    assert all(s == 200 for s in falhas), f"A service com primário indisponível deveria responder pelo fallback: {falhas}"
+    reg("19", "Fallback responde com o primário indisponível (resposta imediata)", "PASSOU", f"status={falhas}")
 
 # %% [markdown]
 # ## 2. Troca de destino sem alterar a aplicação
@@ -81,7 +92,7 @@ reg("19", "Roteamento alterado sem mudar a aplicação (A → B → 50/50), sem 
 # ## 3. Evidência no registro do gateway
 
 # %%
-n = esperar_uso(spark, f"request_tags['teste_id'] = '{TESTE_ID}'", minimo=3 + 4 + 4 + 10)
+n = esperar_uso(spark, f"request_tags['teste_id'] = '{TESTE_ID}'", minimo=(3 if EXT_SIM else 0) + 4 + 4 + 10)
 df = spark.sql(f"""
   SELECT request_tags['fase'] AS fase, service_name, destination_name, destination_model, count(*) n,
          max(usou_fallback) AS usou_fallback,
@@ -90,7 +101,9 @@ df = spark.sql(f"""
 display(df)
 linhas = df.collect()
 fb = [l for l in linhas if l.fase == "fallback"]
-if fb and any(l.usou_fallback for l in fb):
+if not EXT_SIM:
+    pass  # sem provider simulado, não há fallback forçado para registrar
+elif fb and any(l.usou_fallback for l in fb):
     reg("19", "Fallback registrado no gateway (tentativa no primário → fallback)", "PASSOU", str([l.asDict() for l in fb])[:1500])
 else:
     reg("19", "Fallback registrado no gateway (tentativa no primário → fallback)", "NAO_VALIDADO",

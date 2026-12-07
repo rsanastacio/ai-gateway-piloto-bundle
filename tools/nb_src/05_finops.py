@@ -14,6 +14,7 @@
 import uuid
 TESTE_ID = f"finops-{uuid.uuid4().hex[:8]}"
 sp = Gateway(cliente_sp(dbutils, P["secret_scope"], w.config.host))
+parar_se_sp_bloqueado(sp, "08", "Consumo (requisições e tokens) por provider, modelo, aplicação, usuário e área")
 cenarios = [
     (gw, SVC["atendimento"], {"teste_id": TESTE_ID}),
     (gw, SVC["backoffice"], {"teste_id": TESTE_ID}),

@@ -34,16 +34,30 @@ token = w.config.authenticate()["Authorization"].split(" ", 1)[1]
 llm = OpenAI(base_url=f"{gw.host}/ai-gateway/mlflow/v1", api_key=token,
              default_headers={"Databricks-Ai-Gateway-Request-Tags": json.dumps({"aplicacao": "app-atendimento", "teste": "04-evaluators"})})
 
-IDX_KB = f"{FQ}.idx_base_conhecimento"  # criado pelo job de setup (seção 7b)
+IDX_KB = f"{FQ}.idx_base_conhecimento"  # criado pelo job de setup (seção 7b) quando vector_search_habilitado=true
 
-@mlflow.trace(span_type=SpanType.RETRIEVER, attributes={"vector_search.index": IDX_KB, "vector_search.endpoint": P["vs_endpoint"],
-                                                        "vector_search.embedding_model": P["vs_embedding_model"]})
-def recuperar(pergunta: str, k: int = 2) -> list[Document]:
-    """Busca semântica no índice Vector Search; o span mostra índice, consulta, chunks e scores."""
-    r = w.vector_search_indexes.query_index(index_name=IDX_KB, columns=["id", "titulo", "conteudo"],
-                                             query_text=pergunta, num_results=k)
-    return [Document(page_content=row[2], metadata={"doc_uri": row[0], "titulo": row[1], "score": round(row[-1], 4)})
-            for row in r.result.data_array]
+if VS_ON:
+    @mlflow.trace(span_type=SpanType.RETRIEVER, attributes={"retriever": "vector_search", "vector_search.index": IDX_KB,
+                                                            "vector_search.endpoint": P["vs_endpoint"],
+                                                            "vector_search.embedding_model": P["vs_embedding_model"]})
+    def recuperar(pergunta: str, k: int = 2) -> list[Document]:
+        """Busca semântica no índice Vector Search; o span mostra índice, consulta, chunks e scores."""
+        r = w.vector_search_indexes.query_index(index_name=IDX_KB, columns=["id", "titulo", "conteudo"],
+                                                 query_text=pergunta, num_results=k)
+        return [Document(page_content=row[2], metadata={"doc_uri": row[0], "titulo": row[1], "score": round(row[-1], 4)})
+                for row in r.result.data_array]
+else:
+    BASE_KB = [r.asDict() for r in spark.table(f"{FQ}.tb_base_conhecimento").collect()]
+
+    @mlflow.trace(span_type=SpanType.RETRIEVER, attributes={"retriever": "palavra-chave (vector_search_habilitado=false)",
+                                                            "tabela": f"{FQ}.tb_base_conhecimento"})
+    def recuperar(pergunta: str, k: int = 2) -> list[Document]:
+        """Sem Vector Search: pontua documentos pela quantidade de termos da pergunta."""
+        termos = {t.strip("?.,!").lower() for t in pergunta.split() if len(t) > 3}
+        pont = sorted(((sum(t in d["conteudo"].lower() for t in termos), d) for d in BASE_KB), key=lambda x: -x[0])
+        return [Document(page_content=d["conteudo"], metadata={"doc_uri": d["id"], "titulo": d["titulo"], "score": float(n)})
+                for n, d in pont[:k]]
+print("retriever:", "Vector Search" if VS_ON else "palavra-chave")
 
 RESPOSTA_ALUCINADA = "Os pontos duram 36 meses e, depois de 200 pontos, o cliente ganha um tanque cheio de gasolina grátis."
 

@@ -110,6 +110,12 @@ def cliente_sp(dbutils, scope: str, host: str) -> WorkspaceClient:
     )
 
 
+def bloqueio_budget(gw: "Gateway", servico: str) -> "Resposta | None":
+    """Devolve a resposta se o principal estiver bloqueado por budget (403 com 'Budget' no erro); senão None."""
+    r = gw.chat(servico, "Responda só: ok", max_tokens=5, tags={"teste": "verificacao-budget"})
+    return r if r.status == 403 and "budget" in r.erro.lower() else None
+
+
 def api(w: WorkspaceClient, method: str, path: str, body: dict | None = None, query: dict | None = None) -> Any:
     return w.api_client.do(method, path, body=body, query=query)
 

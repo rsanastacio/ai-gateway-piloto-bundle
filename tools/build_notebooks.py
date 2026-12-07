@@ -18,7 +18,7 @@ PARAMS = [
     "modelo_principal", "modelo_fallback", "modelo_nao_homologado", "grupo_consumidores", "grupo_admins_ia",
     "budget_tag_key", "budget_tag_value", "budget_limite_usd", "account_id",
     "azure_openai_base_url", "azure_openai_deployment", "anthropic_habilitado", "webhook_url", "trace_table",
-    "experimento", "mcp_connection", "vs_endpoint", "vs_embedding_model",
+    "experimento", "mcp_connection", "vs_endpoint", "vs_embedding_model", "vector_search_habilitado", "provider_externo_simulado",
 ]
 
 COMUM = f'''# Parâmetros vêm dos parâmetros do job (bundle). Rodando à mão, preencha os widgets.
@@ -31,7 +31,7 @@ assert P["catalog"] and P["schema"], "Informe catalog e schema (parâmetros do j
 import os, sys, json, time
 sys.path.append(os.path.abspath("../src"))
 from databricks.sdk import WorkspaceClient
-from piloto_gw import Gateway, Resposta, api, api_seguro, cliente_sp, registrar, esperar_uso, tabela_resultados
+from piloto_gw import Gateway, Resposta, api, api_seguro, bloqueio_budget, cliente_sp, registrar, esperar_uso, tabela_resultados
 
 CAT, SCH = P["catalog"], P["schema"]
 FQ = f"{{CAT}}.{{SCH}}"
@@ -42,8 +42,19 @@ EU = w.current_user.me().user_name
 print("Workspace:", w.config.host, "| executando como:", EU)
 print("Model services:", json.dumps(SVC, indent=1))
 
+VS_ON = P["vector_search_habilitado"].lower() != "false"  # vazio (execução manual) = ligado
+EXT_SIM = P["provider_externo_simulado"].lower() == "true"  # provider externo simulado só com o flag ligado
+
 def reg(atividade, teste, resultado, evidencia):
     registrar(spark, CAT, SCH, atividade, teste, resultado, evidencia)
+
+def parar_se_sp_bloqueado(sp_gw, atividade, teste):
+    """O teste de budget (06) bloqueia o SP até o fim do mês. Sem SP, os testes dele não têm como rodar: registra e para."""
+    b = bloqueio_budget(sp_gw, SVC["atendimento"])
+    if b:
+        reg(atividade, teste, "NAO_VALIDADO",
+            f"SP da aplicação bloqueado pelo budget do piloto (efeito esperado do teste 10). Suba o limite do budget ou rode no próximo mês. {{b.resumo()}}")
+        dbutils.notebook.exit("NAO_VALIDADO: SP bloqueado pelo budget")
 '''
 
 

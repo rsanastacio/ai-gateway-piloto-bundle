@@ -14,6 +14,7 @@
 # %%
 w_sp = cliente_sp(dbutils, P["secret_scope"], w.config.host)
 sp = Gateway(w_sp)
+parar_se_sp_bloqueado(sp, "15", "Acesso ao modelo homologado com EXECUTE")
 SP_APP = P["sp_app_application_id"]
 print("SP:", w_sp.current_user.me().user_name)
 def perms(nome):
@@ -96,17 +97,23 @@ except Exception as e:  # noqa: BLE001 - informativo; o resultado do teste já f
 # ## 4. Gestão de credenciais
 
 # %%
-prov = api(w, "GET", f"/api/2.1/unity-catalog/model-provider-services/{FQ}.piloto_prov_indisponivel")
-chave_exposta = "chave-ficticia-nao-usada" in json.dumps(prov)
-print("config do provider (como admin):", json.dumps(prov.get("config", {}))[:400])
+# Usa o provider externo que existir: simulado (provider_externo_simulado=true), Azure OpenAI ou Anthropic.
+provs = [n for n in ["piloto_prov_indisponivel", "piloto_prov_azure_openai", "piloto_prov_anthropic"]
+         if api_seguro(w, "GET", f"/api/2.1/unity-catalog/model-provider-services/{FQ}.{n}")[0]]
 ok_secret, res_secret = api_seguro(w_sp, "GET", "/api/2.0/secrets/get", query={"scope": P["secret_scope"], "key": "sp_app_client_secret"})
 print("SP lendo o secret scope:", ok_secret, str(res_secret)[:200])
-r_fail = sp.chat(SVC["failover"], "Responda só: ok", max_tokens=5)
-print("SP chamando service com provider externo (sem a chave):", r_fail.resumo())
-assert not chave_exposta, "A chave do provider apareceu na leitura da API"
 assert not ok_secret, "O SP da aplicação não deveria ler o secret scope"
-reg("15", "Credencial do provider não exposta (API mascara; app não lê o secret)", "PASSOU",
-    f"chave ausente no GET do provider; leitura do secret pelo SP: {str(res_secret)[:200]}; chamada pelo gateway: HTTP {r_fail.status}")
+if not provs:
+    reg("15", "Credencial do provider não exposta (API mascara; app não lê o secret)", "NAO_VALIDADO",
+        f"Nenhum provider externo configurado (só modelos hospedados pela Databricks). SP sem leitura do secret scope: {str(res_secret)[:160]}")
+else:
+    prov = api(w, "GET", f"/api/2.1/unity-catalog/model-provider-services/{FQ}.{provs[0]}")
+    cfg_txt = json.dumps(prov.get("config", {}))
+    chave_exposta = '"plaintext": "' in cfg_txt and '"plaintext": ""' not in cfg_txt
+    print(f"config de {provs[0]} (como admin):", cfg_txt[:400])
+    assert not chave_exposta, "A chave do provider apareceu na leitura da API"
+    reg("15", "Credencial do provider não exposta (API mascara; app não lê o secret)", "PASSOU",
+        f"{provs[0]}: chave ausente no GET; leitura do secret pelo SP: {str(res_secret)[:200]}")
 
 # %% [markdown]
 # ## 5. Auditoria, permissões e retenção dos logs (atividade 17)

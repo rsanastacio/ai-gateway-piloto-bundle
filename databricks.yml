@@ -5,8 +5,15 @@ bundle:
 include:
   - resources/*.yml
 
+# Recursos condicionais (Vector Search e provider externo simulado) em Python. Requer .venv com databricks-bundles (docs/DEPLOY.md).
+python:
+  venv_path: .venv
+  resources:
+    - "resources_py:load_resources"
+
 sync:
   exclude:
+    - .venv/**
     - .tools/**
     - input/**
     - tools/**
@@ -99,6 +106,19 @@ variables:
   alerta_taxa_erro_pct:
     description: Percentual de erro (status >= 400, exceto 429) que dispara o alerta.
     default: 5
+  provider_externo_simulado:
+    description: >-
+      true cria um provider externo custom que devolve HTTP 503 (httpbin.org) e a service piloto_failover, para forçar
+      o fallback. false (padrão): só modelos hospedados pela Databricks; o teste de fallback forçado fica NAO_VALIDADO.
+    default: "false"
+  vector_search_habilitado:
+    description: >-
+      true cria o endpoint Vector Search, a base indexada e o RAG/agente com busca semântica. false não cria o endpoint
+      (sem custo de Vector Search) e os notebooks usam busca por palavra-chave na mesma base de conhecimento.
+    default: "true"
+  vs_endpoint_name:
+    description: Nome do endpoint Vector Search do piloto.
+    default: piloto-ai-gateway-vs
   vs_endpoint_type:
     description: Tipo do endpoint de Vector Search (STORAGE_OPTIMIZED = menor custo; STANDARD = menor latência).
     default: STORAGE_OPTIMIZED

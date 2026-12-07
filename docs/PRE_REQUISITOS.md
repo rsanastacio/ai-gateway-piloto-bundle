@@ -10,6 +10,7 @@ Confira cada item antes do deploy. A coluna **Como conferir** mostra o comando o
 | Profile autenticado no workspace (OAuth) | `databricks current-user me --profile <profile>` |
 | Profile de conta (só para o budget) | `databricks account budgets list --profile <profile-conta>` |
 | Python 3 (scripts e geração dos notebooks) | `python3 --version` |
+| `uv` e `.venv` com `databricks-bundles` (recursos Python da bundle: endpoint Vector Search condicional) | `uv venv .venv && uv pip install --python .venv/bin/python databricks-bundles` |
 
 ## Workspace
 
@@ -19,9 +20,9 @@ Confira cada item antes do deploy. A coluna **Como conferir** mostra o comando o
 | Unity AI Gateway com model services de sistema | Destinos das services do piloto | `databricks ai-gateway list-model-services --parent schemas/system.ai --profile <profile>` |
 | Modelos da bundle existem em `system.ai` | O deploy falha com `Destination model ... does not exist` | `databricks ai-gateway get-model-service model-services/system.ai.claude-sonnet-4-6 --profile <profile>` (campo `pay_per_token_config.model`) |
 | **Cross-geo** habilitado em `brazilsouth` | Na região, todos os modelos pay-per-token exigem cross-geo | [Cross-geo processing](https://learn.microsoft.com/en-us/azure/databricks/resources/databricks-geos#cross-geo-processing) |
-| Vector Search e endpoint de embeddings `databricks-qwen3-embedding-0-6b` | RAG e agente (atividade 06). O endpoint Vector Search é cobrado enquanto existir | `databricks serving-endpoints get databricks-qwen3-embedding-0-6b --profile <profile>` |
+| Vector Search e endpoint de embeddings `databricks-qwen3-embedding-0-6b` (só com `vector_search_habilitado=true`) | RAG e agente (atividade 06). O endpoint Vector Search é cobrado enquanto existir | `databricks serving-endpoints get databricks-qwen3-embedding-0-6b --profile <profile>` |
 | SQL warehouse serverless | Dashboard, alertas e views | `databricks warehouses list --profile <profile>` |
-| Saída de rede para `httpbin.org` | O provider simulado de indisponibilidade (teste de fallback) chama `https://httpbin.org/status/503` | Se houver serverless network policy, libere o domínio ou o teste de fallback falha |
+| Saída de rede para `httpbin.org` (só com `provider_externo_simulado=true`) | O provider externo simulado (teste de fallback forçado) chama `https://httpbin.org/status/503` | Se houver serverless network policy, libere o domínio ou o teste de fallback falha |
 
 > Os nomes dos modelos no UC não seguem um padrão único: `databricks-claude-sonnet-4-6`, `gpt-oss-120b`,
 > `llama-4-maverick`. Use o valor de `pay_per_token_config.model` (sem o prefixo `models/system.ai.`) nas variáveis
@@ -51,8 +52,12 @@ Sem o preview de service policies, o setup registra `NAO_VALIDADO` com a mensage
 
 ## Opcionais
 
+Por padrão, o piloto usa só modelos hospedados pela Databricks (`system.ai`). Tudo que aponta para provider externo é opcional e parametrizado.
+
+
 | Item | Variável / secret | Usado em |
 |---|---|---|
+| Provider externo simulado (HTTP 503) para forçar o fallback | `provider_externo_simulado=true` | Atividade 19 (fallback forçado) e gestão de credenciais |
 | Recurso Azure OpenAI + deployment | `azure_openai_base_url`, `azure_openai_deployment`; secret `azure_openai_api_key` | Atividades 01 e 02, gestão de credenciais |
 | Chave Anthropic | `anthropic_habilitado=true`; secret `anthropic_api_key` | Atividade 02 |
 | Workflow do Teams (URL de webhook) | `webhook_url` | Atividade 12 |
