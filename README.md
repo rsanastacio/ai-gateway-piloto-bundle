@@ -8,6 +8,7 @@ Piloto Databricks AI Gateway*: centralização, observabilidade, FinOps, alertas
 | [docs/Matriz_Requisitos_Piloto_AI_Gateway.pdf](docs/Matriz_Requisitos_Piloto_AI_Gateway.pdf) · [HTML](docs/Matriz_Requisitos_Piloto_AI_Gateway.html) | Requisito → feature → implementação → como validar → links → resultado, roteiro de validação, achados e arquitetura de referência. O HTML abre offline dentro da pasta `docs/` (CSS embutido; fontes em `docs/estilo/fonts`) |
 | [docs/PRE_REQUISITOS.md](docs/PRE_REQUISITOS.md) | Ferramentas, workspace, previews, identidades e opcionais, com o comando para conferir cada item |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Passo a passo: configurar, implantar, setup, guardrails, testes, budget, evidências e remoção |
+| [docs/TESTES.md](docs/TESTES.md) | Como testar cada item do plano: o que rodar, onde conferir (UI e SQL), resultado esperado e o que fazer se der `NAO_VALIDADO` |
 
 ## O que a bundle cria
 
@@ -34,7 +35,7 @@ databricks bundle run setup  -t ipiranga --profile <profile>
 databricks bundle run testes -t ipiranga --profile <profile>
 ```
 
-Sem Vector Search: `--var vector_search_habilitado=false`. Detalhes, guardrails (anexo na UI), budget e evidências: [docs/DEPLOY.md](docs/DEPLOY.md).
+Sem Vector Search: `--var vector_search_habilitado=false`. Testes item a item: [docs/TESTES.md](docs/TESTES.md). Detalhes, guardrails (anexo na UI), budget e evidências: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Estrutura
 

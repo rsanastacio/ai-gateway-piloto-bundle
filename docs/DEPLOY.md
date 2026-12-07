@@ -113,6 +113,8 @@ Se `webhook_url` foi informado, o setup imprime o `destination_id`: inclua em `a
 
 ## 6. Rode os testes
 
+O roteiro item a item (onde conferir e resultado esperado de cada atividade) está em [TESTES.md](TESTES.md).
+
 ```bash
 databricks bundle run testes -t ipiranga --profile <profile>
 ```
