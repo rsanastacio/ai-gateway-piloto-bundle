@@ -3,7 +3,37 @@
 Confira antes os [pré-requisitos](PRE_REQUISITOS.md). Os comandos usam o target `ipiranga`; para um ambiente de
 validação, use `-t dev` e informe as variáveis por `--var` ou por `.databricks/bundle/dev/variable-overrides.json`.
 
-## 1. Configure o target
+## 0. Crie os profiles da Databricks CLI
+
+O login é OAuth no browser e grava o profile em `~/.databrickscfg`.
+
+```bash
+# Workspace (deploy, jobs e testes)
+databricks auth login --host https://adb-<workspace-id>.<n>.azuredatabricks.net --profile ipiranga
+
+# Conta (só para o budget; exige account admin)
+databricks auth login --host https://accounts.azuredatabricks.net --account-id <account-id> --profile ipiranga-conta
+```
+
+Confira:
+
+```bash
+databricks current-user me --profile ipiranga
+databricks account budgets list --profile ipiranga-conta
+```
+
+## 1. Prepare o ambiente local
+
+```bash
+git clone https://github.com/rsanastacio/ai-gateway-piloto-bundle.git
+cd ai-gateway-piloto-bundle
+
+# Ambiente virtual padrão do Python: a bundle usa .venv para os recursos condicionais (resources_py/)
+python3 -m venv .venv
+.venv/bin/pip install databricks-bundles
+```
+
+## 2. Configure o target
 
 Em `databricks.yml`, troque os valores `<...>` do target `ipiranga`:
 
@@ -11,7 +41,7 @@ Em `databricks.yml`, troque os valores `<...>` do target `ipiranga`:
 |---|---|
 | `workspace.host` | `https://adb-1234567890123456.7.azuredatabricks.net` |
 | `catalog` | `ai_governanca` |
-| `warehouse_id` | ID de um SQL warehouse serverless |
+| `warehouse_id` | ID de um SQL warehouse serverless (`databricks warehouses list --profile ipiranga`) |
 | `grupo_consumidores` | Grupo de conta dos desenvolvedores |
 | `grupo_admins_ia` e `permissions.group_name` | Grupo de conta do Escritório de IA |
 
@@ -46,30 +76,55 @@ o fallback entre modelos Databricks da `piloto_atendimento` continua configurado
 | `true` (padrão) | Cria o endpoint `vs_endpoint_name` (`vs_endpoint_type`, padrão STORAGE_OPTIMIZED); o setup cria o índice; RAG e agente usam busca semântica |
 | `false` | Não cria o endpoint (sem custo de Vector Search); RAG e agente usam busca por palavra-chave em `tb_base_conhecimento`. Se o endpoint já existia, o deploy o remove junto com o índice |
 
+O endpoint é um recurso Python da bundle (`resources_py/`), porque YAML não tem condicional; por isso o `.venv` do passo 1.
+
+## 3. Crie o SP da aplicação e o secret scope
+
+O SP simula a aplicação consumidora nos testes de acesso, rate limit e budget. O secret OAuth vai direto do comando
+de criação para o secret scope, sem aparecer na tela.
+
 ```bash
-databricks bundle deploy -t ipiranga --profile <profile> --var vector_search_habilitado=false
+PROFILE=ipiranga
+SP_NAME=sp-piloto-ai-gateway-app
+SCOPE=ai-gateway-piloto
+
+# 1. Cria o SP e guarda o ID interno e o application ID
+SP_ID=$(databricks service-principals create --display-name "$SP_NAME" --profile $PROFILE -o json \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
+APP_ID=$(databricks service-principals get $SP_ID --profile $PROFILE -o json \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["applicationId"])')
+echo "application ID: $APP_ID"
+
+# 2. Entitlement de consumo (sem ele o gateway responde 403 "...workspace-consume entitlement")
+databricks service-principals patch $SP_ID --profile $PROFILE --json '{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+  "Operations": [{"op": "add", "path": "entitlements", "value": [{"value": "workspace-consume"}]}]}'
+
+# 3. Secret scope
+databricks secrets create-scope $SCOPE --profile $PROFILE
+
+# 4. Secret OAuth do SP (2 anos) direto no scope, e o application ID
+databricks service-principal-secrets-proxy create $SP_ID --lifetime 63072000s --profile $PROFILE -o json \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["secret"], end="")' \
+  | databricks secrets put-secret $SCOPE sp_app_client_secret --profile $PROFILE
+databricks secrets put-secret $SCOPE sp_app_client_id --string-value "$APP_ID" --profile $PROFILE
+
+# 5. Confira
+databricks secrets list-secrets $SCOPE --profile $PROFILE
 ```
 
-O endpoint é um recurso Python da bundle (`resources_py/`), porque YAML não tem condicional. O deploy precisa do
-`.venv` com `databricks-bundles`:
+Esperado no passo 5: as chaves `sp_app_client_id` e `sp_app_client_secret`.
+
+> O script `scripts/00_prereqs.sh <profile> ai-gateway-piloto` faz os mesmos passos e pode ser rodado de novo
+> sem duplicar o SP nem o secret.
+
+O SP **não** pode ser membro de `grupo_consumidores`: herdaria `EXECUTE` e o teste de revogação não mediria nada.
+
+## 4. Valide e implante
 
 ```bash
-uv venv .venv && uv pip install --python .venv/bin/python databricks-bundles
-```
-
-## 2. Crie o SP da aplicação e o secret scope
-
-```bash
-scripts/00_prereqs.sh <profile> ai-gateway-piloto
-```
-
-A última linha da saída é o **application ID** do SP. Use em `--var sp_app_application_id=<app_id>`.
-
-## 3. Valide e implante
-
-```bash
-databricks bundle validate --strict -t ipiranga --profile <profile> --var sp_app_application_id=<app_id>
-databricks bundle deploy -t ipiranga --profile <profile> --var sp_app_application_id=<app_id>
+databricks bundle validate --strict -t ipiranga --profile ipiranga --var sp_app_application_id=$APP_ID
+databricks bundle deploy -t ipiranga --profile ipiranga --var sp_app_application_id=$APP_ID
 ```
 
 Com providers externos ou Teams, acrescente:
@@ -79,7 +134,39 @@ Com providers externos ou Teams, acrescente:
   --var webhook_url=<url-do-workflow-teams>
 ```
 
-## 4. Rode o setup
+### Exemplo completo: deploy sem Vector Search
+
+Sem endpoint Vector Search e só com modelos hospedados pela Databricks (padrão de `provider_externo_simulado`):
+
+```bash
+cd ai-gateway-piloto-bundle
+
+databricks bundle validate --strict -t ipiranga --profile ipiranga \
+  --var sp_app_application_id=$APP_ID \
+  --var vector_search_habilitado=false
+
+databricks bundle deploy -t ipiranga --profile ipiranga \
+  --var sp_app_application_id=$APP_ID \
+  --var vector_search_habilitado=false
+
+databricks bundle run setup -t ipiranga --profile ipiranga
+databricks bundle run testes -t ipiranga --profile ipiranga
+```
+
+Confira que nenhum endpoint Vector Search foi criado:
+
+```bash
+databricks vector-search-endpoints list-endpoints --profile ipiranga
+```
+
+Esperado: nenhum endpoint `piloto-ai-gateway-vs`. No setup, a verificação *Índice Vector Search ... pronto* fica
+`NAO_VALIDADO` com o motivo `vector_search_habilitado=false`; no trace do RAG, o span `recuperar` mostra
+`retriever = palavra-chave`.
+
+> Nos deploys seguintes, repita o mesmo `--var vector_search_habilitado=false`. Sem ele, o padrão (`true`) volta a
+> criar o endpoint.
+
+## 5. Rode o setup
 
 ```bash
 databricks bundle run setup -t ipiranga --profile <profile>
@@ -95,7 +182,7 @@ Esperado: `USE CATALOG` concedido, tags aplicadas, 6 casos de guardrail customiz
 (consulta de controle com `faq-02` em primeiro) e views criadas. Na primeira execução, o provisionamento do índice leva de 20 a 40 min.
 Se `webhook_url` foi informado, o setup imprime o `destination_id`: inclua em `alert_subscriptions` e faça o deploy de novo.
 
-## 5. Anexe os guardrails (UI, Beta)
+## 6. Anexe os guardrails (UI, Beta)
 
 1. Abra **Unity Gateway** → service `piloto_atendimento` → **Policies** → **New policy**.
 2. Crie as policies nativas:
@@ -111,7 +198,7 @@ Se `webhook_url` foi informado, o setup imprime o `destination_id`: inclua em `a
    `<catalog>.ai_gateway_piloto.fn_guardrail_classificacao_informacao`.
 4. Aguarde alguns minutos para a propagação antes de testar.
 
-## 6. Rode os testes
+## 7. Rode os testes
 
 O roteiro item a item (onde conferir e resultado esperado de cada atividade) está em [TESTES.md](TESTES.md).
 
@@ -125,7 +212,7 @@ databricks bundle run testes -t ipiranga --profile <profile>
 Cada verificação grava `PASSOU`, `FALHOU` ou `NAO_VALIDADO` em `<catalog>.ai_gateway_piloto.tb_resultados_testes`.
 `NAO_VALIDADO` indica pré-requisito ausente ou dado ainda não entregue, com o motivo na coluna `evidencia`.
 
-## 7. Crie o budget e rode o teste de budget
+## 8. Crie o budget e rode o teste de budget
 
 O teste bloqueia o SP da aplicação até o fim do mês (ou até subir o limite). Rode **depois** do job `testes`.
 
@@ -136,7 +223,7 @@ databricks bundle run teste_budget -t ipiranga --profile <profile> --params budg
 
 Esperado: `403 Budget "piloto-ai-gateway-<workspace_id>" ... has reached its limit` para o SP e `200` para o usuário do job.
 
-## 8. Consolide as evidências
+## 9. Consolide as evidências
 
 As tabelas de sistema chegam com atraso (uso: até 1 h; billing de tokens: algumas horas). Rode depois de 1 a 2 h
 (o job também roda sozinho a cada 6 h):
@@ -148,7 +235,7 @@ databricks bundle run evidencias -t ipiranga --profile <profile>
 Resultado em `<catalog>.ai_gateway_piloto.tb_matriz_evidencias` e na página **Evidências do piloto** do dashboard
 **[piloto-ai-gateway] Observabilidade e governança**.
 
-## 9. Gere a matriz em PDF com os resultados do ambiente
+## 10. Gere a matriz em PDF com os resultados do ambiente
 
 ```bash
 python3 -m venv ~/.venvs/md2pdf && ~/.venvs/md2pdf/bin/pip install weasyprint markdown pygments

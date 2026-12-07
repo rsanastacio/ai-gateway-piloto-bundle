@@ -10,7 +10,7 @@ Confira cada item antes do deploy. A coluna **Como conferir** mostra o comando o
 | Profile autenticado no workspace (OAuth) | `databricks current-user me --profile <profile>` |
 | Profile de conta (só para o budget) | `databricks account budgets list --profile <profile-conta>` |
 | Python 3 (scripts e geração dos notebooks) | `python3 --version` |
-| `uv` e `.venv` com `databricks-bundles` (recursos Python da bundle: endpoint Vector Search condicional) | `uv venv .venv && uv pip install --python .venv/bin/python databricks-bundles` |
+| Ambiente virtual `.venv` com `databricks-bundles` (recursos Python da bundle: Vector Search e provider externo condicionais) | `python3 -m venv .venv && .venv/bin/pip install databricks-bundles` |
 
 ## Workspace
 

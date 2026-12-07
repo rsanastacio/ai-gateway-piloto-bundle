@@ -28,14 +28,18 @@ para `system.ai.gpt-oss-120b`. Os dois são parametrizáveis.
 ## Início rápido
 
 ```bash
-uv venv .venv && uv pip install --python .venv/bin/python databricks-bundles   # recursos Python da bundle
-scripts/00_prereqs.sh <profile> ai-gateway-piloto            # SP da aplicação + secret scope
-databricks bundle deploy -t ipiranga --profile <profile> --var sp_app_application_id=<app_id>
-databricks bundle run setup  -t ipiranga --profile <profile>
-databricks bundle run testes -t ipiranga --profile <profile>
+databricks auth login --host https://adb-<workspace-id>.<n>.azuredatabricks.net --profile ipiranga
+git clone https://github.com/rsanastacio/ai-gateway-piloto-bundle.git && cd ai-gateway-piloto-bundle
+python3 -m venv .venv && .venv/bin/pip install databricks-bundles      # recursos Python da bundle
+scripts/00_prereqs.sh ipiranga ai-gateway-piloto                        # SP da aplicação + secret scope (imprime o app ID)
+databricks bundle deploy -t ipiranga --profile ipiranga --var sp_app_application_id=<app_id>
+databricks bundle run setup  -t ipiranga --profile ipiranga
+databricks bundle run testes -t ipiranga --profile ipiranga
 ```
 
-Sem Vector Search: `--var vector_search_habilitado=false`. Testes item a item: [docs/TESTES.md](docs/TESTES.md). Detalhes, guardrails (anexo na UI), budget e evidências: [docs/DEPLOY.md](docs/DEPLOY.md).
+Sem Vector Search, acrescente `--var vector_search_habilitado=false` ao deploy. Criação do SP comando a comando,
+exemplo completo sem Vector Search, guardrails, budget e evidências: [docs/DEPLOY.md](docs/DEPLOY.md).
+Testes item a item: [docs/TESTES.md](docs/TESTES.md).
 
 ## Estrutura
 

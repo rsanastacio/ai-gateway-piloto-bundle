@@ -14,7 +14,7 @@ Nos comandos e consultas:
 
 ## Antes de começar
 
-1. Confirme que o deploy e o setup terminaram (passos 1 a 4 do [DEPLOY.md](DEPLOY.md)).
+1. Confirme que o deploy e o setup terminaram (passos 0 a 5 do [DEPLOY.md](DEPLOY.md)).
 2. Rode os testes:
 
    ```bash
@@ -223,7 +223,7 @@ O teste bloqueia o SP da aplicação até o fim do mês (ou até subir o limite)
 ### 13 — Guardrails nativos
 
 1. Ligue o preview **Unity Gateway Service Policies** (workspace) e **Enhanced Unity AI Gateway** (conta).
-2. Anexe as policies em **Unity Gateway** → `piloto_atendimento` → **Policies** (passo 5 do [DEPLOY.md](DEPLOY.md)).
+2. Anexe as policies em **Unity Gateway** → `piloto_atendimento` → **Policies** (passo 6 do [DEPLOY.md](DEPLOY.md)).
 3. Rode a task `guardrails`.
 
 | | |
