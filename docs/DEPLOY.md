@@ -75,8 +75,8 @@ o fallback entre modelos Databricks da `piloto_atendimento` continua configurado
 
 | `vector_search_habilitado` | O que o deploy faz |
 |---|---|
-| `true` (padrão) | Cria o endpoint `vs_endpoint_name` (`vs_endpoint_type`, padrão STORAGE_OPTIMIZED); o setup cria o índice; RAG e agente usam busca semântica |
-| `false` | Não cria o endpoint (sem custo de Vector Search); RAG e agente usam busca por palavra-chave em `tb_base_conhecimento`. Se o endpoint já existia, o deploy o remove junto com o índice |
+| `true` | Cria o endpoint `vs_endpoint_name` (`vs_endpoint_type`, padrão STORAGE_OPTIMIZED); o setup cria o índice; RAG e agente usam busca semântica |
+| `false` (padrão) | Não cria o endpoint (sem custo de Vector Search); RAG e agente usam busca por palavra-chave em `tb_base_conhecimento`. Se o endpoint já existia, o deploy o remove junto com o índice |
 
 O endpoint é um recurso Python da bundle (`resources_py/`), porque YAML não tem condicional; por isso o `.venv` do passo 1.
 
@@ -136,9 +136,10 @@ Com providers externos ou Teams, acrescente:
   --var webhook_url=<url-do-workflow-teams>
 ```
 
-### Exemplo completo: deploy sem Vector Search
+### Exemplo completo: deploy sem Vector Search (padrão)
 
-Sem endpoint Vector Search e só com modelos hospedados pela Databricks (padrão de `provider_externo_simulado`):
+Sem endpoint Vector Search e só com modelos hospedados pela Databricks. Os dois flags já vêm desligados; o
+`--var vector_search_habilitado=false` abaixo só deixa a escolha explícita:
 
 ```bash
 cd ai-gateway-piloto-bundle
@@ -165,8 +166,8 @@ Esperado: nenhum endpoint `piloto-ai-gateway-vs`. No setup, a verificação *Ín
 `NAO_VALIDADO` com o motivo `vector_search_habilitado=false`; no trace do RAG, o span `recuperar` mostra
 `retriever = palavra-chave`.
 
-> Nos deploys seguintes, repita o mesmo `--var vector_search_habilitado=false`. Sem ele, o padrão (`true`) volta a
-> criar o endpoint.
+> Para ligar o Vector Search, use `--var vector_search_habilitado=true` no validate, no deploy e em todos os deploys
+> seguintes. Um deploy sem o `true` remove o endpoint e o índice.
 
 ## 5. Rode o setup
 

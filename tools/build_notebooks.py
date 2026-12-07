@@ -42,7 +42,7 @@ EU = w.current_user.me().user_name
 print("Workspace:", w.config.host, "| executando como:", EU)
 print("Model services:", json.dumps(SVC, indent=1))
 
-VS_ON = P["vector_search_habilitado"].lower() != "false"  # vazio (execução manual) = ligado
+VS_ON = P["vector_search_habilitado"].lower() == "true"  # padrão (e execução manual sem parâmetro) = desligado
 EXT_SIM = P["provider_externo_simulado"].lower() == "true"  # provider externo simulado só com o flag ligado
 
 def reg(atividade, teste, resultado, evidencia):

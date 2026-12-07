@@ -34,9 +34,10 @@ if ! "${DBX[@]}" secrets list-scopes | python3 -c "import sys,json; sys.exit(0 i
 fi
 
 if ! "${DBX[@]}" secrets list-secrets "$SCOPE" | python3 -c "import sys,json; sys.exit(0 if any(s['key']=='sp_app_client_secret' for s in json.load(sys.stdin)) else 1)"; then
-  SECRET="$("${DBX[@]}" service-principal-secrets-proxy create "$SP_ID" --lifetime 63072000s | python3 -c 'import sys,json; print(json.load(sys.stdin)["secret"])')"
-  databricks --profile "$PROFILE" secrets put-secret "$SCOPE" sp_app_client_secret --string-value "$SECRET"
-  unset SECRET
+  # O secret vai por stdin (não aparece na tela nem na lista de processos).
+  "${DBX[@]}" service-principal-secrets-proxy create "$SP_ID" --lifetime 63072000s \
+    | python3 -c 'import sys,json; print(json.load(sys.stdin)["secret"], end="")' \
+    | databricks --profile "$PROFILE" secrets put-secret "$SCOPE" sp_app_client_secret
   echo "Secret OAuth do SP gravado em $SCOPE/sp_app_client_secret" >&2
 fi
 databricks --profile "$PROFILE" secrets put-secret "$SCOPE" sp_app_client_id --string-value "$APP_ID"

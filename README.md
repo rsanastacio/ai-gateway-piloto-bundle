@@ -19,7 +19,7 @@ Piloto Databricks AI Gateway*: centralização, observabilidade, FinOps, alertas
 | Provider externo simulado (HTTP 503) + `piloto_failover`, opcional | `resources_py/__init__.py` (flag `provider_externo_simulado`, padrão `false`) | Força o fallback sem depender de falha real |
 | Jobs `setup`, `testes`, `teste_budget`, `evidencias` | `resources/jobs.yml` | Configuração complementar e testes das atividades |
 | Experimento MLflow | `resources/jobs.yml` | Traces de RAG/agentes e avaliações de qualidade |
-| Endpoint Vector Search `piloto-ai-gateway-vs` (STORAGE_OPTIMIZED), opcional | `resources_py/__init__.py` (flag `vector_search_habilitado`) | Índice da base de conhecimento do RAG e do agente (o setup cria tabela e índice) |
+| Endpoint Vector Search `piloto-ai-gateway-vs` (STORAGE_OPTIMIZED), opcional | `resources_py/__init__.py` (flag `vector_search_habilitado`, padrão `false`) | Índice da base de conhecimento do RAG e do agente (o setup cria tabela e índice) |
 | Dashboard e 7 alertas SQL | `resources/observabilidade.yml` | Observabilidade, FinOps, alertas e evidências |
 
 O modelo homologado padrão é `system.ai.databricks-claude-sonnet-4-6` (disponível no Azure Databricks), com fallback
@@ -55,20 +55,36 @@ python3 -m venv .venv
 ### 4. Crie o SP da aplicação e o secret scope
 
 ```bash
-scripts/00_prereqs.sh ipiranga ai-gateway-piloto
+APP_ID=$(scripts/00_prereqs.sh ipiranga ai-gateway-piloto sp-piloto-ai-gateway-app)
+echo "$APP_ID"
 ```
 
-A última linha da saída é o application ID do SP (`<app_id>`). Para criar comando a comando, veja o passo 3 do
-[DEPLOY.md](docs/DEPLOY.md).
+| Posição | Parâmetro | Obrigatório | Padrão | O que é |
+|---|---|---|---|---|
+| 1 | Profile da CLI | Sim | — | Profile do workspace (etapa 1) |
+| 2 | Secret scope | Não | `ai-gateway-piloto` | Scope que guarda as credenciais do SP e, se houver, as chaves de providers externos. Se mudar, use o mesmo nome em `--var secret_scope=<nome>` no deploy |
+| 3 | Nome do SP | Não | `sp-piloto-ai-gateway-app` | Display name do service principal que simula a aplicação consumidora |
+
+O que o script faz:
+
+1. Cria o SP (ou reaproveita, se já existir um com o mesmo nome).
+2. Dá o entitlement `workspace-consume` (sem ele, o gateway responde 403).
+3. Cria o secret scope, se não existir.
+4. Gera um secret OAuth de 2 anos para o SP e grava em `<scope>/sp_app_client_secret`, sem mostrar o valor.
+   Se o secret já existir, não gera outro.
+5. Grava o application ID em `<scope>/sp_app_client_id`.
+
+Saída: as mensagens de progresso vão para a tela (stderr) e só o **application ID** vai para stdout, por isso o
+`APP_ID=$(...)` acima. Pode rodar de novo: não duplica o SP nem o secret. Exige workspace admin.
 
 ### 5. Valide e implante
 
 ```bash
-databricks bundle validate --strict -t ipiranga --profile ipiranga --var sp_app_application_id=<app_id>
-databricks bundle deploy -t ipiranga --profile ipiranga --var sp_app_application_id=<app_id>
+databricks bundle validate --strict -t ipiranga --profile ipiranga --var sp_app_application_id=$APP_ID
+databricks bundle deploy -t ipiranga --profile ipiranga --var sp_app_application_id=$APP_ID
 ```
 
-Sem Vector Search, acrescente `--var vector_search_habilitado=false` aos dois comandos.
+O Vector Search vem desligado. Para ligar, acrescente `--var vector_search_habilitado=true` aos dois comandos.
 
 ### 6. Rode o setup
 

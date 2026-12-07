@@ -122,12 +122,12 @@ FROM <S>.vw_interacoes_piloto ORDER BY event_time DESC LIMIT 20;
 |---|---|
 | **Como testar** | Task `rag_agente_tracing` |
 | **Onde conferir** | **Experiments** → `piloto-ai-gateway-experimento` → aba **Traces** |
-| **Esperado — RAG** | Trace com `rag` → `recuperar` (RETRIEVER) → `Completions`. Em `recuperar`: atributo `vector_search.index` = `<S>.idx_base_conhecimento` e, nas saídas, os documentos com `doc_uri` e `score` |
-| **Esperado — agente** | Trace com `agente` → `Completions` → `ferramenta_mcp` (TOOL) → `ferramenta_mcp` (TOOL) → `Completions`. Nos spans TOOL: `mcp.server` = `system.ai.dbsql` (SQL em `tb_pedidos`) e `vector-search:<S>` (busca no índice) |
+| **Esperado — RAG** | Trace com `rag` → `recuperar` (RETRIEVER) → `Completions`. Em `recuperar`: atributo `retriever` = `palavra-chave` (padrão) ou, com `vector_search_habilitado=true`, `vector_search.index` = `<S>.idx_base_conhecimento`; nas saídas, os documentos com `doc_uri` e `score` |
+| **Esperado — agente** | Trace com `agente` → `Completions` → `ferramenta_mcp` (TOOL) → `ferramenta_mcp` (TOOL) → `Completions`. Nos spans TOOL: `mcp.server` = `system.ai.dbsql` (SQL em `tb_pedidos` e na base). Com `vector_search_habilitado=true`, a busca na base usa `vector-search:<S>` |
 | **Se der NAO_VALIDADO** | `Chamadas do trace registradas no gateway`: dado ainda não entregue; rode o job de evidências depois |
 
-Com `vector_search_habilitado=false`, o span `recuperar` mostra `retriever = palavra-chave` e o agente usa só o
-`system.ai.dbsql` (a base é consultada por SQL).
+Para testar com Vector Search, faça o deploy com `--var vector_search_habilitado=true`, rode o setup (cria o índice;
+na primeira vez leva de 20 a 40 min) e depois a task `rag_agente_tracing`.
 
 ### 07 — Evaluators (qualidade, groundedness, alucinação, relevância)
 

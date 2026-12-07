@@ -113,9 +113,9 @@ variables:
     default: "false"
   vector_search_habilitado:
     description: >-
-      true cria o endpoint Vector Search, a base indexada e o RAG/agente com busca semântica. false não cria o endpoint
-      (sem custo de Vector Search) e os notebooks usam busca por palavra-chave na mesma base de conhecimento.
-    default: "true"
+      false (padrão): sem endpoint Vector Search (sem custo); RAG e agente usam busca por palavra-chave na base de
+      conhecimento. true: cria o endpoint, o setup cria o índice e RAG/agente usam busca semântica.
+    default: "false"
   vs_endpoint_name:
     description: Nome do endpoint Vector Search do piloto.
     default: piloto-ai-gateway-vs
