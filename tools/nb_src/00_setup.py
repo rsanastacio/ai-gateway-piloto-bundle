@@ -265,7 +265,7 @@ else:
                       client_secret=dbutils.secrets.get(P["secret_scope"], "account_sp_client_secret"),
                       auth_type="oauth-m2m")
     ws_id = str(w.get_workspace_id())
-    nome_budget = f"piloto-ai-gateway-{AMB}-{ws_id}"
+    nome_budget = f"piloto-ai-gateway-{ws_id}"  # mesmo nome de scripts/01_budget.sh
     path = f"/api/2.1/accounts/{P['account_id']}/budgets"
     atuais = [b for b in a.api_client.do("GET", path).get("budgets", []) if b["display_name"] == nome_budget]
     corpo = {"display_name": nome_budget, "resource_type": "BUDGET_RESOURCE_TYPE_UNITY_AI_GATEWAY",
