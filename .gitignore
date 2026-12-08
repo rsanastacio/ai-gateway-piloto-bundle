@@ -9,3 +9,5 @@ input/
 SESSION.md
 .DS_Store
 .venv/
+# Resumo da execução de cada ambiente (links e e-mails do ambiente)
+docs/Resumo_Execucao_*.html

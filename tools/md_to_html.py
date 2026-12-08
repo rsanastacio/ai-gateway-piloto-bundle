@@ -8,8 +8,6 @@ import pathlib
 import re
 import sys
 
-import markdown
-
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 FONTES = RAIZ / "docs" / "estilo" / "fonts"
 
@@ -56,6 +54,8 @@ def selos(html):
 
 
 def main(entrada, saida):
+    import markdown  # só a conversão precisa; o CSS é reaproveitado por tools/build_resumo.py
+
     texto = pathlib.Path(entrada).read_text(encoding="utf-8")
     titulo = texto.splitlines()[0].lstrip("# ").strip()
     corpo = markdown.markdown("\n".join(texto.splitlines()[1:]), extensions=["tables", "toc"])

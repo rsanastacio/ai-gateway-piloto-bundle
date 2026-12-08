@@ -248,6 +248,15 @@ python3 -I tools/build_matriz.py <catalog>.ai_gateway_piloto <warehouse_id> <pro
 O script lê `tb_resultados_testes` e o `bundle summary` do target (coluna **Links** e roteiro de validação) e grava `docs/Matriz_Requisitos_Piloto_AI_Gateway.md` e `.pdf`
 (requer o conversor `markdown_to_pdf.py`; ajuste `CONVERSOR` e `PY_PDF` no início do script, se necessário).
 
+### Resumo da execução em HTML
+
+```bash
+python3 -I tools/build_resumo.py <catalog>.ai_gateway_piloto <warehouse_id> <profile> ipiranga
+```
+
+Gera `docs/Resumo_Execucao_<profile>.html`: números de uso e custo, resultado por verificação, evidências-chave,
+runs dos jobs com link, recursos implantados e achados. Fica fora do git (tem links e e-mails do ambiente).
+
 ## Remoção
 
 ```bash
