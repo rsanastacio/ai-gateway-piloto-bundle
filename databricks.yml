@@ -156,6 +156,9 @@ targets:
       warehouse_id: <id-do-sql-warehouse>
       grupo_consumidores: <grupo-de-conta-dos-desenvolvedores>
       grupo_admins_ia: <grupo-de-conta-do-escritorio-de-ia>
+    # CAN_MANAGE para a governança; CAN_VIEW para quem precisa ver as runs e a saída dos notebooks.
     permissions:
       - group_name: <grupo-de-conta-do-escritorio-de-ia>
         level: CAN_MANAGE
+      - group_name: <grupo-de-conta-dos-desenvolvedores>
+        level: CAN_VIEW

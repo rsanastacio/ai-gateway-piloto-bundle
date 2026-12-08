@@ -45,7 +45,8 @@ Em `databricks.yml`, troque os valores `<...>` do target `ipiranga`:
 | `catalog` | `ai_governanca` |
 | `warehouse_id` | ID de um SQL warehouse serverless (`databricks warehouses list --profile ipiranga`) |
 | `grupo_consumidores` | Grupo de conta dos desenvolvedores |
-| `grupo_admins_ia` e `permissions.group_name` | Grupo de conta do Escritório de IA |
+| `grupo_admins_ia` e o `CAN_MANAGE` em `permissions` | Grupo de conta do Escritório de IA |
+| `CAN_VIEW` em `permissions` | Grupo que precisa ver as runs e a saída dos notebooks (padrão: desenvolvedores) |
 
 Variáveis frequentes (as demais estão descritas em `databricks.yml`):
 

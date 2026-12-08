@@ -34,6 +34,20 @@ Nos comandos e consultas:
    SELECT atividade, teste, resultado, evidencia FROM <S>.tb_matriz_evidencias ORDER BY atividade, teste;
    ```
 
+### Status "Disabled" numa task
+
+**Disabled** na run significa que a task **não foi selecionada** naquela execução (run parcial): ela não rodou e não
+tem log. Acontece com **Run now with different settings** marcando só algumas tasks, ou com
+`databricks jobs run-now ... "only": [...]`. Para rodar todas:
+
+- CLI: `databricks bundle run testes -t <target> --profile <profile>`
+- UI: **Jobs & Pipelines** → **[piloto-ai-gateway] testes** → **Run now**
+- Na mesma run: **Repair run** → marque as tasks → **Repair run**
+
+Para ver o log de uma task que rodou, clique no nome dela na run: abre o notebook com a saída de cada célula.
+Se aparecer aviso de permissão, peça `CAN_VIEW` no job (o target `ipiranga` já dá `CAN_VIEW` ao grupo de
+desenvolvedores e `CAN_MANAGE` ao grupo do Escritório de IA).
+
 ### Como ler o resultado
 
 | Resultado | Significado | O que fazer |
@@ -127,7 +141,9 @@ FROM <S>.vw_interacoes_piloto ORDER BY event_time DESC LIMIT 20;
 | **Se der NAO_VALIDADO** | `Chamadas do trace registradas no gateway`: dado ainda não entregue; rode o job de evidências depois |
 
 Para testar com Vector Search, faça o deploy com `--var vector_search_habilitado=true`, rode o setup (cria o índice;
-na primeira vez leva de 20 a 40 min) e depois a task `rag_agente_tracing`.
+na primeira vez leva de 20 a 40 min) e depois o job `testes` inteiro. Para rodar só esta parte, use **Run now with
+different settings** → marque `rag_agente_tracing` e `evaluators`; as outras tasks aparecem como **Disabled** nessa run
+(não rodaram, não falharam).
 
 ### 07 — Evaluators (qualidade, groundedness, alucinação, relevância)
 
